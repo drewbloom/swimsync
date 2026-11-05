@@ -31,8 +31,9 @@ lineup or a past meet file (a photo, a PDF or a zip all work), and send:
 
   Unzip this. Run node swimsync.mjs guide and follow it. Here's what I need for my meet:
 
-Then say what you need. Check the readback it shows you against your notes
-before you use the file.
+Then say what you need. You'll get the zip to import and a readback .txt. Check
+the .txt against your notes before you use the file: it's read from the zip
+itself, so it shows exactly what's in it.
 `;
 writeFileSync(
   join(dist, 'swimsync-kit.zip'),

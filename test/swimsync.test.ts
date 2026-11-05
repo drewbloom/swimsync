@@ -141,6 +141,22 @@ describe('choosing a high school program', () => {
     expect(resolveProgram(words)).toEqual({ problem: expect.stringMatching(expected) });
   });
 
+  it.each([
+    ['a name for a whole program with more words', 'iowa-girls-dual diving varsity-only', /iowa-girls-dual is already a whole program.*high-school/],
+    ['a program that left off high-school', 'girls diving varsity-only', /high-school girls diving varsity-only/],
+    ['high school as two words', 'high school girls diving jv-first', /high-school/],
+    ['nothing at all', '  ', /high-school/],
+    ['girls and boys both', 'high-school girls boys diving jv-first', /girls-first or boys-first/],
+    ['diving and no diving', 'high-school girls diving no-diving jv-first', /diving.*no-diving.*one/],
+    ['two ways of numbering JV', 'high-school girls diving jv-first varsity-only', /jv-first.*varsity-only.*one/],
+  ])('says what is wrong with %s', (_, words, expected) => {
+    expect(resolveProgram(words)).toEqual({ problem: expect.stringMatching(expected) });
+  });
+
+  it('takes a program name in any case', () => {
+    expect(events('IOWA-GIRLS-DUAL')).toEqual(IOWA_GIRLS_DUAL);
+  });
+
   it('builds a lineup from one, and reads a file back to the same words', () => {
     const head = HEAD.replace('PROGRAM: iowa-girls-dual', 'PROGRAM: high-school boys no-diving varsity-only');
     const { lineup, errors } = parseLineup(`${head}SWIMMER: One, Al | M | 9\nENTRY: 2 | One, Al | NT\nENTRY: 10 | One, Al | NT\n`);
@@ -307,7 +323,7 @@ describe('the lineup', () => {
   });
 
   it.each([
-    ['an event not in the program', 'ENTRY: 99 | One, Ann | NT', 'isn\'t in this meet\'s program'],
+    ['an event not in the program', 'ENTRY: 99 | One, Ann | NT', 'isn\'t in this meet'],
     ['an individual swim in a relay event', 'ENTRY: 1 | One, Ann | NT', 'is a relay'],
     ['a relay in an individual event', `RELAY: 7 | A | ${RELAY} | NT`, 'isn\'t a relay'],
     ['a short relay', 'RELAY: 1 | A | One, Ann / Two, Bea | NT', 'needs four swimmers'],
@@ -374,6 +390,118 @@ describe('the lineup', () => {
     const { lineup } = parseLineup(`${HEAD}${FOUR}ENTRY: 7 | One, Ann | 31.20L | conv=28.10Y\n`);
     const e = parseHy3(writeEntriesFile(lineup!)).teams[0]!.entries[0]!;
     expect(e).toMatchObject({ seedTime: 31.2, seedCourse: 'L', convertedSeed: { time: 28.1, course: 'Y' } });
+  });
+});
+
+describe('what a lineup gets told', () => {
+  const NO_HEAD = 'MEET: T\nDATE: 2026-11-20\nCOURSE: Y\nTEAM: TEST | Test HS\n';
+  const HS = `${NO_HEAD}PROGRAM: high-school girls diving varsity-only\n`;
+  const ONE = 'SWIMMER: One, Ann | F | 9\n';
+  const said = (text: string) => parseLineup(text).errors.join('\n');
+
+  it.each([
+    ['a second team', `${HS}TEAM: OTHR | Other HS\n`, /one team.*one lineup/i],
+    ['a second program', `${HS}PROGRAM: high-school boys no-diving varsity-only\n`, /two PROGRAM lines/],
+    ['a meet named twice, differently', `${HS}MEET: Other\n`, /second MEET line.*"Other".*"T"/],
+    ['a date that does not exist', HS.replace('2026-11-20', '2026-13-45'), /2026-13-45.*isn't a real date/],
+    ['February 30', HS.replace('2026-11-20', '2026-02-30'), /isn't a real date/],
+    ['a date written the American way', HS.replace('2026-11-20', '11/20/2026'), /DATE should look like/],
+    ['a team with no code', HS.replace('TEST | Test HS', 'Overfit Academy'), /TEAM: OVFT \| Overfit Academy/],
+    ['a state spelled out', `${HS}STATE: Iowa\n`, /STATE.*2 letters.*"Iowa"/],
+    ['a meet name too long for the file', HS.replace('MEET: T', `MEET: ${'M'.repeat(46)}`), /meet name.*45.*46/],
+    ['a pool name too long for the file', `${HS}POOL: ${'P'.repeat(46)}\n`, /pool.*45.*46/],
+    ['a team name too long for the file', HS.replace('Test HS', 'T'.repeat(31)), /team name.*30.*31/],
+    ['a last name too long for the file', `${HS}SWIMMER: ${'L'.repeat(21)}, Ann | F | 9\n`, /last name.*20.*21/],
+    ['a first name too long for the file', `${HS}SWIMMER: One, ${'F'.repeat(21)} | F | 9\n`, /first name.*20.*21/],
+    ['a lowercase line word', `${HS}Swimmer: One, Ann | F | 9\n`, /capitals/],
+    ['a line word it does not know', `${HS}NOTE: hello\n`, /NOTE.*SWIMMER/],
+    ['a grade in words', `${HS}SWIMMER: One, Ann | F | Sr\n`, /"Sr".*9 to 12|12.*"Sr"/],
+    ['a gender in words', `${HS}SWIMMER: One, Ann | Girl | 9\n`, /F or M.*"Girl"/],
+    ['two swimmers with one #id', `${HS}SWIMMER: One, Ann | F | 9 | #5\nSWIMMER: Two, Bea | F | 9 | #5\n`, /#5.*One, Ann.*Two, Bea/],
+    ['a birth date it cannot read', `${HS}SWIMMER: One, Ann | F | 9 | dob=March 4\n`, /dob.*2010-03-04/],
+    ['an age that is not a number', `${HS}SWIMMER: One, Ann | F |  | age=old\n`, /age.*"old"/],
+    ['a Team Manager id that is not a number', `${HS}SWIMMER: One, Ann | F | 9 | tm=abc\n`, /tm=.*"abc"/],
+    ['a swimmer detail it does not know', `${HS}SWIMMER: One, Ann | F | 9 | foo=1\n`, /foo=.*dob=/],
+    ['an event with a stroke it does not know', `${HS}EVENT: 30 | Girls | VR | 100 | Freestyle\n`, /"Freestyle".*Free, Back/],
+    ['an event with a gender it does not know', `${HS}EVENT: 30 | Ladies | VR | 100 | Free\n`, /"Ladies".*Girls, Boys or Mixed/],
+    ['an event with no distance', `${HS}EVENT: 30 | Girls | VR | far | Free\n`, /"far".*distance/],
+    ['a misspelled relay word', `${HS}EVENT: 30 | Girls | VR | 200 | Free | relayy\n`, /"relayy"/],
+    ['an age group that is not JSON', `${HS}EVENT: 30 | Girls |  | 100 | Free | {ageMin:9}\n`, /\{"ageMin":9,"ageMax":10\}/],
+    ['one event number listed twice', `${HS}EVENT: 30 | Girls | VR | 100 | Free\nEVENT: 30 | Girls | VR | 200 | Free\n`, /event 30.*twice/i],
+    ['an event not in the meet', `${HS}${ONE}ENTRY: 99 | One, Ann | NT\n`, /"99".*1 to 12.*EVENT line/],
+    ['an entry written name first', `${HS}${ONE}ENTRY: One, Ann | 2 | NT\n`, /start with the event number.*"One, Ann"/],
+    ['a relay written name first', `${HS}${ONE}RELAY: A | 1 | One, Ann | NT\n`, /start with the event number/],
+    ['an entry with no swimmer', `${HS}${ONE}ENTRY: 2\n`, /ENTRY.*event \| swimmer/],
+    ['seconds past 59', `${HS}${ONE}ENTRY: 2 | One, Ann | 1:75.00\n`, /can't read the time "1:75.00"/],
+    ['a diver seeded with a clock time', `${HS}${ONE}ENTRY: 5 | One, Ann | 4:05.50\n`, /score.*245\.50/],
+    ['relay names split by commas', `${HS}${ONE}RELAY: 1 | A | One, Ann, Two, Bea | NT\n`, /four swimmers.*\//],
+    ['ALLOW for someone not on the roster', `${HS}${ONE}ALLOW: Nobody, Here\n`, /"Nobody, Here"/],
+  ])('refuses %s, and says what would fix it', (_, text, expected) => {
+    expect(said(text)).toMatch(expected);
+  });
+
+  it('asks for a character the file can\'t hold to be fixed with the coach, not silently', () => {
+    expect(said(`${HS}SWIMMER: Nguy\u1ec5n, Linh | F | 9\n`)).toMatch(/closest plain letter.*tell the coach/);
+  });
+
+  it('says one thing for one mistake: a bad program doesn\'t also fail every entry', () => {
+    const errors = parseLineup(`${NO_HEAD}PROGRAM: college\n${ONE}ENTRY: 1 | One, Ann | NT\nENTRY: 2 | One, Ann | NT\n`).errors;
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/host's event list/);
+  });
+
+  it('says one thing for one mistake: a bad SWIMMER line doesn\'t also fail their entries', () => {
+    const bad = (line: string, name: string) => parseLineup(`${HS}${line}\nENTRY: 2 | ${name} | NT\n`).errors;
+    expect(bad('SWIMMER: Josie Baseline | F | 9', 'Josie Baseline')).toHaveLength(1);
+    expect(bad('SWIMMER: One, Ann | Girl | 9', 'One, Ann')).toHaveLength(1);
+  });
+
+  it('says one thing for one mistake: no line about a swimmer being in no events while entries are failing', () => {
+    const r = parseLineup(`${HS}${ONE}ENTRY: 99 | One, Ann | NT\n`);
+    expect(r.errors).toHaveLength(1);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('points at RULES when a swimmer is over limits nobody chose, since the meet may not be high school', () => {
+    const over = 'ENTRY: 2 | One, Ann | NT\nENTRY: 3 | One, Ann | NT\nENTRY: 4 | One, Ann | NT\n';
+    expect(said(`${HS}${ONE}${over}`)).toMatch(/the default.*RULES/);
+    expect(said(`${HS}RULES: high-school\n${ONE}${over}`)).not.toMatch(/the default/);
+  });
+
+  it('warns, without stopping, about a swimmer on two relays in one event', () => {
+    const four = 'SWIMMER: A, A | F | 9\nSWIMMER: B, B | F | 9\nSWIMMER: C, C | F | 9\nSWIMMER: D, D | F | 9\nSWIMMER: E, E | F | 9\n';
+    const r = parseLineup(`${HS}${four}RELAY: 1 | A | A, A / B, B / C, C / D, D | NT\nRELAY: 1 | B | A, A / B, B / C, C / E, E | NT\n`);
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.join('\n')).toMatch(/A, A is on relays A and B in event 1/);
+  });
+
+  it('warns about an ALLOW that does nothing', () => {
+    const r = parseLineup(`${HS}${ONE}ALLOW: One, Ann\nENTRY: 2 | One, Ann | NT\n`);
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.join('\n')).toMatch(/ALLOW: One, Ann.*isn't over/);
+  });
+
+  it('warns once, not per swimmer, about a lineup with no swims in it', () => {
+    const r = parseLineup(`${HS}${ONE}SWIMMER: Two, Bea | F | 9\n`);
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/no ENTRY or RELAY/);
+  });
+
+  it('cuts a long first word to fit the short team name, rather than refusing the team', () => {
+    const { lineup, errors } = parseLineup(`${HS.replace('Test HS', 'Northwestern-Consolidated HS')}${ONE}`);
+    expect(errors).toEqual([]);
+    expect(lineup!.team.shortName).toHaveLength(16);
+    expect(() => writeEntriesFile(lineup!)).not.toThrow();
+  });
+
+  it('takes a diver\'s seed as a score, and shows it as one', () => {
+    const r = parseLineup(`${HS}${ONE}ENTRY: 5 | One, Ann | 245.50\n`);
+    expect(r.errors).toEqual([]);
+    const { swimmers, entries, relays, ...team } = parseHy3(writeEntriesFile(r.lineup!)).teams[0]!;
+    expect(entries[0]!.seedTime).toBe(245.5);
+    expect(readback({ meet: r.lineup!.meet, team, swimmers, entries, relays })).toContain('    One, Ann   9    245.50');
+    expect(lineupText(r.lineup!)).toContain('ENTRY: 5 | One, Ann | 245.50');
   });
 });
 
@@ -570,6 +698,115 @@ describe('the command, bundled into one file', () => {
     expect(status).toBe(1);
     expect(stdout).toContain('PROBLEM:');
     expect(stdout).toContain('No file written');
+  });
+
+  it('writes the readback as a file beside the zip, read from the zip, and says it is the real one', () => {
+    writeFileSync(join(dir, 'pair.txt'), `${HEAD.replace('Test Dual', 'Pair Dual')}${FOUR}ENTRY: 7 | One, Ann | 30.42\nENTRY: 9 | Nu\u00f1ez, Ana | NT\nSWIMMER: Nu\u00f1ez, Ana | F | 9\n`);
+    const built = run('build', 'pair.txt');
+    expect(built.status).toBe(0);
+    const txt = 'Meet Entries-Pair Dual-20Nov2026-001 readback.txt';
+    expect(built.stdout).toContain(`Wrote "${txt}"`);
+    const text = readFileSync(join(dir, txt), 'utf8');
+    expect(text).toContain('Event 7 Girls 50 Yard Freestyle Junior Varsity');
+    expect(text).toContain('Nu\u00f1ez, Ana');
+    expect(text).toContain('Meet Entries-Pair Dual-20Nov2026-001.zip');
+    expect(built.stdout).toMatch(/\.txt.*real readback/);
+  });
+
+  it('puts a warning in the readback file too, where the coach will see it', () => {
+    writeFileSync(join(dir, 'warned.txt'), `${HEAD.replace('Test Dual', 'Warned Dual')}${FOUR}ENTRY: 7 | One, Ann | 3.05\n`);
+    run('build', 'warned.txt');
+    expect(readFileSync(join(dir, 'Meet Entries-Warned Dual-20Nov2026-001 readback.txt'), 'utf8')).toMatch(/WARNING: 3\.05 looks too fast/);
+  });
+
+  it('writes neither file when the lineup has a problem', () => {
+    writeFileSync(join(dir, 'nofile.txt'), `${HEAD.replace('Test Dual', 'No File')}${FOUR}ENTRY: 7 | Nobody, Here | NT\n`);
+    run('build', 'nofile.txt');
+    expect(existsSync(join(dir, 'Meet Entries-No File-20Nov2026-001.zip'))).toBe(false);
+    expect(existsSync(join(dir, 'Meet Entries-No File-20Nov2026-001 readback.txt'))).toBe(false);
+  });
+
+  it('tells the AI what to do with the readback without scripting how to show it', () => {
+    const guide = run('guide').stdout;
+    expect(guide).toMatch(/readback \.txt/);
+    expect(guide).not.toMatch(/exactly as printed/);
+    expect(guide).not.toMatch(/code block/);
+  });
+
+  it('reads a lineup a Windows editor saved with a byte order mark', () => {
+    writeFileSync(join(dir, 'bom.txt'), `\ufeff${HEAD.replace('Test Dual', 'Bom Dual')}${FOUR}ENTRY: 7 | One, Ann | NT\n`);
+    expect(run('build', 'bom.txt').status).toBe(0);
+  });
+
+  it.each([
+    ['an unknown command', ['frobnicate'], 2, /"frobnicate".*guide, read, roster, events.*build/],
+    ['read with no file', ['read'], 2, /read needs a file.*zip or hy3/],
+    ['read with two files', ['read', 'a.zip', 'b.zip'], 2, /read takes one file.*roster/],
+    ['build with no file', ['build'], 2, /build needs a lineup/],
+    ['build with two files', ['build', 'a.txt', 'b.txt'], 2, /build takes one lineup/],
+    ['roster with no files', ['roster'], 2, /roster needs/],
+    ['events with no words', ['events'], 2, /events needs.*high-school/],
+    ['--team with no code', ['read', 'x.hy3', '--team'], 2, /--team needs a team code/],
+    ['--team on the wrong command', ['build', 'x.txt', '--team', 'A'], 2, /--team goes with read or roster/],
+    ['an option it does not know', ['build', 'x.txt', '--force'], 2, /"--force"/],
+    ['read of a file that is not there', ['read', 'nope.zip'], 1, /Can't find "nope\.zip".*folder/],
+    ['build of a file that is not there', ['build', 'nope.txt'], 1, /Can't find "nope\.txt".*folder/],
+    ['roster of a file that is not there', ['roster', 'nope.zip'], 1, /Can't find "nope\.zip"/],
+    ['read of a folder', ['read', '.'], 1, /folder, not a file/],
+  ])('explains %s', (_, args, status, expected) => {
+    const { stdout, status: code } = run(...args);
+    expect(code).toBe(status);
+    expect(stdout).toMatch(/^PROBLEM: /);
+    expect(stdout).toMatch(expected);
+    expect(stdout).not.toMatch(/ENOENT|EISDIR|\n\s+at /);
+  });
+
+  it.each([
+    ['a text file', 'notes.txt', 'hello\n', /notes\.txt.*isn't a Meet Manager.*\.hy3/],
+    ['a binary file', 'db.mdb', '\u0000\u0001binary', /db\.mdb.*isn't a Meet Manager.*export/i],
+    ['an event list that was not zipped', 'events.ev3', 'stuff\n', /event list.*EVENT lines/],
+    ['a damaged zip', 'broken.zip', 'PK\u0003\u0004garbage', /broken\.zip.*damaged.*fresh copy/],
+  ])('says what is wrong with reading %s', (_, name, content, expected) => {
+    writeFileSync(join(dir, name), content, 'latin1');
+    const { stdout, status } = run('read', name);
+    expect(status).toBe(1);
+    expect(stdout).toMatch(/^PROBLEM: /);
+    expect(stdout).toMatch(expected);
+    expect(stdout).not.toMatch(/130 characters|end-of-directory/);
+  });
+
+  it('says a zip with no meet file names what it holds, in text that can\'t forge a line', () => {
+    writeFileSync(join(dir, 'kit.zip'), writeZip([{ name: 'roster\nENTRY: 1.pdf', data: Buffer.from('x') }], new Date()));
+    const { stdout, status } = run('read', 'kit.zip');
+    expect(status).toBe(1);
+    expect(stdout).toMatch(/no \.hy3.*roster ENTRY: 1\.pdf/);
+    expect(stdout.split('\n').filter((l) => l.startsWith('ENTRY'))).toEqual([]);
+  });
+
+  it('says when a zip holds more than one meet file, and which it read', () => {
+    const data = Buffer.from(writeEntriesFile(guest), 'latin1');
+    writeFileSync(join(dir, 'two.zip'), writeZip([{ name: 'a.hy3', data }, { name: 'b.hy3', data }], new Date()));
+    expect(run('read', 'two.zip').stdout).toMatch(/^# This zip has 2 \.hy3 files: a\.hy3, b\.hy3\. Reading a\.hy3\./);
+  });
+
+  it('points a damaged meet file at a fresh copy', () => {
+    const lines = writeEntriesFile(guest).split('\r\n');
+    lines[3] = `${lines[3]!.slice(0, 10)}XXXX${lines[3]!.slice(14)}`;
+    writeFileSync(join(dir, 'damaged.hy3'), lines.join('\r\n'), 'latin1');
+    const { stdout, status } = run('read', 'damaged.hy3');
+    expect(status).toBe(1);
+    expect(stdout).toMatch(/damaged\.hy3.*checksum.*fresh copy/i);
+  });
+
+  it('says a meet file is not a lineup when it goes to build', () => {
+    writeFileSync(join(dir, 'meet.hy3'), writeEntriesFile(guest), 'latin1');
+    writeFileSync(join(dir, 'meet.zip'), writeZip([{ name: 'Hfile001.hy3', data: Buffer.from(writeEntriesFile(guest), 'latin1') }], new Date()));
+    for (const name of ['meet.hy3', 'meet.zip']) {
+      const { stdout, status } = run('build', name);
+      expect(status).toBe(1);
+      expect(stdout).toMatch(/is a (meet file|zip), not a lineup.*read/);
+      expect(stdout.match(/PROBLEM/g)).toHaveLength(1);
+    }
   });
 
   it('builds a zip Meet Manager would recognize, reads it back, and shows the readback', () => {

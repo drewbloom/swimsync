@@ -53,23 +53,37 @@ export const IOWA_GIRLS_DUAL = highSchool(['F'], true, LAYOUTS['jv-first']!);
 /** The Iowa boys' program: the same order with no diving, so 22 events. */
 export const IOWA_BOYS_DUAL = highSchool(['M'], false, LAYOUTS['jv-first']!);
 
-const NAMED: Record<string, ProgramEvent[]> = { 'iowa-girls-dual': IOWA_GIRLS_DUAL, 'iowa-boys-dual': IOWA_BOYS_DUAL };
+const NAMED: Record<string, { events: ProgramEvent[]; words: string }> = {
+  'iowa-girls-dual': { events: IOWA_GIRLS_DUAL, words: 'high-school girls diving jv-first' },
+  'iowa-boys-dual': { events: IOWA_BOYS_DUAL, words: 'high-school boys no-diving jv-first' },
+};
 
 const SAY = 'A program is high-school, then girls, boys, girls-first or boys-first, then diving or no-diving, then jv-first, varsity-first or varsity-only.';
 const OWN_LIST = "Only high school programs are built in. For any other meet, write EVENT lines from the host's event list or a past file of that meet.";
 
 /** A program from the words that describe the meet, in any order. Anything missing changes the numbers, so it's asked for. */
 export function resolveProgram(text: string): { events: ProgramEvent[] } | { problem: string } {
-  const named = NAMED[text.trim()];
-  if (named) return { events: named };
   const words = text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+  if (!words.length) return { problem: SAY };
+  const name = words.find((w) => w in NAMED);
+  if (name && words.length === 1) return { events: NAMED[name]!.events };
+  if (name) return { problem: `${name} is already a whole program (${NAMED[name]!.words}), so it can't take more words. For a different meet, write out its words: high-school, then girls, boys, girls-first or boys-first, then diving or no-diving, then jv-first, varsity-first or varsity-only.` };
   const known = (w: string) => w === 'high-school' || w in GENDERS || w in LAYOUTS || w in DIVING_WORDS;
-  if (!words.includes('high-school')) return { problem: OWN_LIST };
+  if (!words.includes('high-school')) {
+    const given = words.filter(known);
+    return { problem: given.length ? `A program starts with high-school, as in high-school ${given.join(' ')}. If this isn't a high school meet, write EVENT lines from the host's event list.` : OWN_LIST };
+  }
   const unknown = words.filter((w) => !known(w));
   if (unknown.length) return { problem: `This program has words it doesn't know: ${unknown.join(', ')}. ${SAY}` };
-  const gender = words.find((w) => w in GENDERS);
-  const diving = words.find((w) => w in DIVING_WORDS);
-  const layout = words.find((w) => w in LAYOUTS);
+  const genders = words.filter((w) => w in GENDERS);
+  const divings = words.filter((w) => w in DIVING_WORDS);
+  const layouts = words.filter((w) => w in LAYOUTS);
+  if (genders.length > 1) return { problem: `This program says both ${genders.join(' and ')}. For a meet with both girls and boys, say girls-first or boys-first (which goes first in each event).` };
+  if (divings.length > 1) return { problem: 'This program says both diving and no-diving. Keep the one that fits the meet.' };
+  if (layouts.length > 1) return { problem: `This program says both ${layouts.join(' and ')}. Keep the one that fits the meet.` };
+  const [gender] = genders;
+  const [diving] = divings;
+  const [layout] = layouts;
   if (!gender) return { problem: 'Say girls, boys, or for a meet with both, girls-first or boys-first (which goes first in each event).' };
   if (!diving) return { problem: "Say diving or no-diving. Ask the coach: it changes every event number after the 50 free." };
   const combined = !SINGLE_GENDER.includes(gender);

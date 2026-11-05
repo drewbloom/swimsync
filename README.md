@@ -19,7 +19,8 @@ import into Hy-Tek Meet Manager. Free, with no account and nothing to install.
 1. Download `swimsync-kit.zip` from
    [Releases](https://github.com/drewbloom/swimsync/releases/latest).
 2. Open a new chat in Claude or ChatGPT. Attach the kit and whatever you have for
-   the meet.
+   the meet. Attach the kit itself, not a link to it: an AI's code sandbox may not
+   be able to download it.
 3. Send this, then say what you need in your own words:
 
 > Unzip this. Run `node swimsync.mjs guide` and follow it. Here's what I need for my meet:
@@ -29,8 +30,8 @@ For example:
 - "Entries for Tuesday's dual at Lincoln, girls, here's my lineup."
 - "Here's last week's file. Sam's out sick, Alex takes the 100 free."
 
-The AI asks about anything it can't read or that looks wrong, then shows you the
-lineup and gives you a zip:
+The AI asks about anything it can't read or that looks wrong, then gives you two
+files: the zip to import, and a readback `.txt` of what's in it:
 
 ```
 Event 8 Girls 50 Yard Freestyle Varsity
@@ -42,8 +43,10 @@ Event 24 Girls 400 Yard Freestyle Relay Varsity
     A  3:52.61  1) Quantile, Reese 11  2) Bootstrap, Naomi 11  3) Histogram, Lily 10  4) Median, Layla 10
 ```
 
-**Check that lineup against your notes before you use the file.** The tool can
-tell a file is valid, but only you can tell it's right.
+**Check the `.txt` against your notes before you use the file.** It's read from the
+zip itself, so it's the sure record of what's in the file, even if your AI writes
+the lineup out differently in the chat. The tool can tell a file is valid, but only
+you can tell it's right.
 
 Import the zip in Meet Manager as you would any team's entries, or send it to the
 host. SwimSync is new, so try it on a copy of your meet first.
@@ -71,7 +74,7 @@ The AI checks each swimmer against the meet's limits:
 
 High school limits also apply to JV. If you want a swimmer over a limit, say so:
 the AI records your approval, and the swimmer stays flagged at the top of the
-lineup it shows you.
+readback.
 
 ## Your swimmers' information
 
@@ -99,6 +102,13 @@ event 23 (JV 400 Free relay). The limits are 2 individual and 4 in all, counting
 exhibition swims. Dropping 1 individual event fixes both.
 ```
 
+A `PROBLEM` stops the build and says what would fix it. A `WARNING` doesn't stop it,
+and also appears at the top of the readback `.txt`:
+
+```
+WARNING: 3.05 looks too fast for event 7 (JV 50 Free). Check it.
+```
+
 ## Commands
 
 ```
@@ -106,7 +116,7 @@ swimsync guide                            What the AI reads
 swimsync read <zip or hy3> [--team CODE]  Print a file as a lineup
 swimsync roster <files...> [--team CODE]  Merge past files into a roster, with best times
 swimsync events <program>                 Print a built-in program's numbered events
-swimsync build <lineup.txt>               Check a lineup, write the zip, print the readback
+swimsync build <lineup.txt>               Check a lineup, write the zip and a readback .txt
 ```
 
 ## Develop

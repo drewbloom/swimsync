@@ -4,7 +4,7 @@
  * comes from the file just written, not from what anyone meant to write, so a
  * wrong name shows up here.
  */
-import { clock, HIGH_SCHOOL, lastFirst, overLimits, type Limits } from './lineup.ts';
+import { HIGH_SCHOOL, lastFirst, overLimits, seedShown, type Limits } from './lineup.ts';
 import type { Course, Entry, Lineup, MeetEvent, Relay, Stroke } from './hy3/model.ts';
 
 const STROKE: Record<Stroke, string> = { A: 'Freestyle', B: 'Backstroke', C: 'Breaststroke', D: 'Butterfly', E: 'IM', F: 'Diving', G: 'Diving', H: 'Diving' };
@@ -25,7 +25,7 @@ export function eventTitle(e: MeetEvent, relay: boolean, course: Course): string
   return [`Event ${e.number}`, GENDER[e.gender], ageGroup(e), what, e.division ? (DIVISION[e.division] ?? e.division) : ''].filter(Boolean).join(' ');
 }
 
-const seed = (x: Pick<Entry, 'seedTime' | 'exhibition'>) => `${x.exhibition ? 'X' : ''}${x.seedTime ? clock(x.seedTime) : 'NT'}`;
+const seed = (x: Pick<Entry, 'seedTime' | 'exhibition' | 'event'>) => `${x.exhibition ? 'X' : ''}${x.seedTime ? seedShown(x.seedTime, x.event) : 'NT'}`;
 const place = (x: Pick<Entry, 'heat' | 'lane'>) => (x.heat ? `H${x.heat} L${x.lane}  ` : '');
 
 /** Heat and lane when they're set. Otherwise fastest first, no-times next, exhibition swims last. */
