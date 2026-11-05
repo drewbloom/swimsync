@@ -1,0 +1,48 @@
+{
+  "name": "swimsync",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Have an AI build the entries file a swim coach imports into Hy-Tek Meet Manager, from a roster, a photo of a lineup or a past meet file.",
+  "keywords": [
+    "swimming",
+    "swim meet",
+    "meet manager",
+    "hy-tek",
+    "hytek",
+    "hy3",
+    "meet entries",
+    "high school swimming",
+    "club swimming",
+    "swim coach",
+    "claude",
+    "chatgpt"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/drewbloom/swimsync.git"
+  },
+  "homepage": "https://github.com/drewbloom/swimsync#readme",
+  "type": "module",
+  "bin": {
+    "swimsync": "dist/swimsync.mjs"
+  },
+  "files": [
+    "dist/swimsync.mjs"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

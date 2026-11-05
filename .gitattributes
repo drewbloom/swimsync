@@ -1,0 +1,4 @@
+# HY3 files are CRLF fixed-width data.
+*.hy3 -text
+*.HY3 -text
+*.cl2 -text

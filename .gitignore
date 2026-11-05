@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env*
+# Real meet files hold minors' names. They never belong in this repo.
+*.hy3
+*.HY3
+*.cl2
+*.zip
+*.pdf
