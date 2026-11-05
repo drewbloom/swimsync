@@ -71,9 +71,8 @@ function headerLine(kind: Kind, h: Partial<FileHeader> | undefined, licensee: st
   const now = hyTimestamp(new Date());
   return encodeLine('A1', {
     ...HEADERS[kind],
-    // The vendor column Meet Manager's import reads; the software column names this tool.
+    // The vendor column Meet Manager's import reads.
     vendor: 'Hy-Tek, Ltd',
-    software: 'SwimSync 0.1',
     date: now.date,
     time: now.time,
     licensee,

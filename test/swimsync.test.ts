@@ -42,10 +42,11 @@ describe('the engine', () => {
     expect(back.teams[0]!.relays).toHaveLength(guest.relays.length);
   });
 
-  it('writes the header Meet Manager reads, and names SwimSync as the software', () => {
+  it('writes the header Meet Manager reads, and leaves the software column blank', () => {
     const { header } = parseHy3(writeEntriesFile(guest));
     expect(header.vendor).toBe('Hy-Tek, Ltd');
-    expect(header.software).toMatch(/^SwimSync/);
+    expect(header.software).toBe('');
+    for (const text of [writeEntriesFile(guest), writeResultsFile(meet.results)]) expect(text).not.toContain('SwimSync');
   });
 
   it('calculates a zip checksum the same as node does, without needing a recent node', () => {

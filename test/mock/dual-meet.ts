@@ -366,7 +366,7 @@ export function mockDualMeet(seed = 2026): MockDualMeet {
     return { ...t.plan.info, swimmers: t.athletes.map((a) => a.swimmer).filter((s) => inMeet.has(s.id)), entries, relays: t.relays };
   });
   const results: Hy3File = {
-    header: { fileType: '07', description: 'Results From MM to TM', vendor: 'Hy-Tek, Ltd', software: 'SwimSync 0.1', ...header('10132026', '9:30 PM') } as FileHeader,
+    header: { fileType: '07', description: 'Results From MM to TM', vendor: 'Hy-Tek, Ltd', ...header('10132026', '9:30 PM') } as FileHeader,
     meet,
     teams: swum,
   };

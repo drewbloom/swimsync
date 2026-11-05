@@ -124,4 +124,4 @@ Please don't commit real meet files: they hold minors' names.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). SwimSync isn't affiliated with Hy-Tek.
