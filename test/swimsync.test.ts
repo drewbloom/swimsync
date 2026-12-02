@@ -385,6 +385,18 @@ describe('the lineup', () => {
     expect(s).toMatchObject({ id: 12, dob: '2010-03-04', teamId: 345, grade: 9 });
   });
 
+  it("questions a high-school swimmer's birth date that makes them an adult, and still builds", () => {
+    const told = (dob: string, grade = '11') => parseLineup(`${HEAD}SWIMMER: One, Ann | F | ${grade} | dob=${dob}\nENTRY: 7 | One, Ann | NT\n`);
+    const odd = told('1969-06-01');
+    expect(odd.errors).toEqual([]);
+    expect(odd.warnings).toContain("One, Ann's dob=1969-06-01 makes them 57 on the meet date, which looks like a stand-in from the coach's team software. Ask the coach for the real one; if they don't have it, leave it as it is.");
+    const asked = (dob: string, grade?: string) => told(dob, grade).warnings.some((w) => w.includes('stand-in'));
+    expect(asked('2004-11-20')).toBe(true); // 22 on the meet date
+    expect(asked('2004-11-21')).toBe(false); // 21 until tomorrow
+    expect(asked('2009-03-04')).toBe(false);
+    expect(asked('1969-06-01', '')).toBe(false); // no grade: not a school swimmer
+  });
+
   it('needs a converted time for a seed swum in another course', () => {
     expect(problems(`${FOUR}ENTRY: 7 | One, Ann | 31.20L\n`)).toContain('another course');
     const { lineup } = parseLineup(`${HEAD}${FOUR}ENTRY: 7 | One, Ann | 31.20L | conv=28.10Y\n`);
