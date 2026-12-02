@@ -289,11 +289,14 @@ function relayLines(kind: Kind, r: Relay, team: TeamInfo, byId: Map<number, Swim
     ...seedFields(r, course),
     ...scoreFields(kind, r, what),
   });
-  const f2 = placementLine(kind, 'F2', r, r.raw?.f2, what);
   // A parsed relay that had no F3 line (no legs named) gets none.
   const legLine = slots.length || !r.legSlots ? [encodeLine('F3', f3)] : [];
-  if (kind === 'results') return [f1, f2, ...splitLines(r, r.result?.round || 'F'), ...legLine, ...dqLines(r.result)];
-  return [teamLine(team), f1, f2, ...legs.flatMap((s) => [teamLine(team), swimmerLine(s)]), encodeLine('F3', f3)];
+  if (kind === 'results') return [f1, placementLine(kind, 'F2', r, r.raw?.f2, what), ...splitLines(r, r.result?.round || 'F'), ...legLine, ...dqLines(r.result)];
+  // Meet Manager writes a relay with no heat or lane as just F1 and F3. With
+  // one, it adds the F2 and re-declares the team and its four swimmers.
+  const seeded = r.heat !== undefined || r.lane !== undefined || !!r.raw?.f2;
+  if (!seeded) return [f1, encodeLine('F3', f3)];
+  return [teamLine(team), f1, placementLine(kind, 'F2', r, r.raw?.f2, what), ...legs.flatMap((s) => [teamLine(team), swimmerLine(s)]), encodeLine('F3', f3)];
 }
 
 /** The order Meet Manager lists swimmers in: last name, then first name, ignoring case. */
@@ -348,8 +351,9 @@ function validate(l: Pick<Lineup, 'swimmers' | 'entries' | 'relays'>): Map<numbe
 /**
  * Write a Meet Manager "Merge Meet Entries" HY3 file for one team, in the
  * order Meet Manager itself writes one: swimmers alphabetically, each with
- * their individual entries in the order given; then relays by event and letter,
- * each re-declaring its team and its four swimmers before the F3 leg line.
+ * their individual entries in the order given; then relays by event and letter.
+ * A relay with a heat or lane re-declares its team and its four swimmers before
+ * the F3 leg line; one without is just its F1 and F3.
  */
 export function writeEntriesFile(input: Lineup | Hy3File): string {
   const l = toLineup(input);

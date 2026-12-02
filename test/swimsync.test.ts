@@ -483,6 +483,24 @@ describe('what a lineup gets told', () => {
     expect(said(`${HS}RULES: high-school\n${ONE}${over}`)).not.toMatch(/the default/);
   });
 
+  it('writes a relay with no heat or lane as its relay and legs lines alone, and one with a heat and lane in full', () => {
+    const types = (text: string) => crlfLines(text).map((l) => l.slice(0, 2));
+    const relayPart = (text: string) => { const t = types(text); return t.slice(t.indexOf('F1') - (t[t.indexOf('F1') - 1] === 'C1' ? 1 : 0)).join(' '); };
+    const plain = parseLineup(`${HEAD}${FOUR}RELAY: 1 | A | ${RELAY} | NT
+`);
+    expect(plain.errors).toEqual([]);
+    expect(relayPart(writeEntriesFile(plain.lineup!))).toBe('F1 F3');
+    const placed = parseLineup(`${HEAD}${FOUR}RELAY: 1 | A | ${RELAY} | NT | H1 L4
+`);
+    expect(placed.errors).toEqual([]);
+    expect(relayPart(writeEntriesFile(placed.lineup!))).toBe('C1 F1 F2 C1 D1 C1 D1 C1 D1 C1 D1 F3');
+    // Either way the relay reads back with its four swimmers in order.
+    for (const r of [plain, placed]) {
+      const back = parseHy3(writeEntriesFile(r.lineup!)).teams[0]!;
+      expect(back.relays[0]!.legs).toEqual(r.lineup!.relays[0]!.legs);
+    }
+  });
+
   it('warns, without stopping, about a swimmer on two relays in one event', () => {
     const four = 'SWIMMER: A, A | F | 9\nSWIMMER: B, B | F | 9\nSWIMMER: C, C | F | 9\nSWIMMER: D, D | F | 9\nSWIMMER: E, E | F | 9\n';
     const r = parseLineup(`${HS}${four}RELAY: 1 | A | A, A / B, B / C, C / D, D | NT\nRELAY: 1 | B | A, A / B, B / C, C / E, E | NT\n`);
