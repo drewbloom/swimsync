@@ -103,6 +103,7 @@ export const layouts: Record<string, Layout> = {
     course: L(99, 1), // 'Y' yards, 'L' long-course meters, 'S' short-course meters
     meetStyle: L(100, 1), // '1' standard, '2' two-team dual, '3' three or more teams
     meetFee: R(101, 6), // '5.50', '15.00'...; '0.00' in high-school files. Probably a per-swimmer surcharge
+    u107: L(107, 1), // 'Y' in Team Manager's entries files; blank in Meet Manager's
     sanction: L(109, 20), // '07-126', 'USA-S NC 13051AP'
   },
   C1: {
@@ -123,6 +124,7 @@ export const layouts: Record<string, Layout> = {
     state: L(93, 2),
     zip: L(95, 10),
     country: L(105, 3),
+    registration: L(109, 3), // 'USS' in Team Manager's files: the body the team registers with
   },
   /** Team contact numbers. Follows C2. */
   C3: {

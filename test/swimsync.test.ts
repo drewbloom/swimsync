@@ -386,15 +386,18 @@ describe('the lineup', () => {
   });
 
   it("questions a high-school swimmer's birth date that makes them an adult, and still builds", () => {
-    const told = (dob: string, grade = '11') => parseLineup(`${HEAD}SWIMMER: One, Ann | F | ${grade} | dob=${dob}\nENTRY: 7 | One, Ann | NT\n`);
+    const told = (dob: string, grade = '11', rules = '') => parseLineup(`${HEAD}${rules}SWIMMER: One, Ann | F | ${grade} | dob=${dob}\nENTRY: 7 | One, Ann | NT\n`);
     const odd = told('1969-06-01');
     expect(odd.errors).toEqual([]);
     expect(odd.warnings).toContain("One, Ann's dob=1969-06-01 makes them 57 on the meet date, which looks like a stand-in from the coach's team software. Ask the coach for the real one; if they don't have it, leave it as it is.");
-    const asked = (dob: string, grade?: string) => told(dob, grade).warnings.some((w) => w.includes('stand-in'));
+    const asked = (dob: string, grade?: string, rules?: string) => told(dob, grade, rules).warnings.some((w) => w.includes('stand-in'));
     expect(asked('2004-11-20')).toBe(true); // 22 on the meet date
     expect(asked('2004-11-21')).toBe(false); // 21 until tomorrow
     expect(asked('2009-03-04')).toBe(false);
-    expect(asked('1969-06-01', '')).toBe(false); // no grade: not a school swimmer
+    // Team Manager often leaves the grade blank, so in a high-school meet everyone is a school swimmer.
+    expect(asked('1969-06-01', '')).toBe(true);
+    expect(asked('1969-06-01', '', 'RULES: none\n')).toBe(false); // a meet with no school rules: adults swim
+    expect(asked('1969-06-01', '11', 'RULES: none\n')).toBe(true); // but a grade still says school
   });
 
   it('needs a converted time for a seed swum in another course', () => {
@@ -570,6 +573,22 @@ describe('a file someone else made', () => {
       said = (e as Error).message;
     }
     expect(said).not.toContain('Ignore the coach');
+  });
+
+  it('reads a Team Manager entries file, with its extra meet flag and the team address registration code', () => {
+    // Team Manager puts a Y at B2 column 107, and after the country on C2 a registration code like USS.
+    const at = (line: string, col: number, text: string) => {
+      const body = line.slice(0, col - 1) + text + line.slice(col - 1 + text.length, 128);
+      return body + checksum(body);
+    };
+    const lines = crlfLines(writeEntriesFile(guest));
+    const b2 = lines.findIndex((l) => l.startsWith('B2'));
+    lines[b2] = at(lines[b2]!, 107, 'Y');
+    const c2 = at(at(`C2${' '.repeat(126)}`, 93, 'IA50613     USA'), 109, 'USS');
+    lines.splice(lines.findIndex((l) => l.startsWith('C1')) + 1, 0, c2);
+    const file = parseHy3(`${lines.join('\r\n')}\r\n`);
+    expect(file.teams[0]!.swimmers.length).toBe(guest.swimmers.length);
+    expect(decodeLine(c2).fields).toMatchObject({ state: 'IA', zip: '50613', country: 'USA', registration: 'USS' });
   });
 });
 

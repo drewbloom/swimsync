@@ -447,10 +447,11 @@ export function parseLineup(text: string): ParsedLineup {
     if (pace > 1.2) warnings.push(`${clock(e.seedTime)} looks too slow for ${eventLabel(e.event, false)}. Check it.`);
   }
   // Team software fills in a birth date it doesn't know with an old stand-in. A swimmer in school isn't 22.
+  // In a high-school meet everyone is in school, graded or not: Team Manager often leaves the grade blank.
   if (head.DATE && isRealDate(head.DATE)) {
     const [my, mm, md] = head.DATE.split('-').map(Number) as [number, number, number];
     for (const s of swimmers) {
-      if (s.grade === undefined || !s.dob) continue;
+      if ((s.grade === undefined && limits !== HIGH_SCHOOL) || !s.dob) continue;
       const [by, bm, bd] = s.dob.split('-').map(Number) as [number, number, number];
       const age = my - by - (mm < bm || (mm === bm && md < bd) ? 1 : 0);
       if (age >= 22) warnings.push(`${lastFirst(s)}'s dob=${s.dob} makes them ${age} on the meet date, which looks like a stand-in from the coach's team software. Ask the coach for the real one; if they don't have it, leave it as it is.`);
