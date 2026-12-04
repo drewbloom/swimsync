@@ -7,3 +7,4 @@ dist/
 *.cl2
 *.zip
 *.pdf
+.wrangler/

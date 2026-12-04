@@ -1,0 +1,24 @@
+name = "swimsync"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# The connector is https://swimsync.me/mcp; swimsync.me itself shows a short page.
+# A route, so it needs swimsync.me's proxied DNS record to stay in place.
+routes = [{ pattern = "swimsync.me/*", zone_name = "swimsync.me" }]
+# Keep the workers.dev address working too.
+workers_dev = true
+
+# The sandbox stops runaway code itself (src/sandbox.ts); this backs it up.
+# Ordinary calls use 2 to 30 ms. Needs Workers Paid.
+[limits]
+cpu_ms = 30000
+
+# No request logs: what an AI sends holds swimmers' names.
+[observability]
+enabled = false
+
+# Builds and uploads, kept encrypted for 24 hours (src/store.ts).
+[[kv_namespaces]]
+binding = "FILES"
+id = "5ed8b6216cca4c17aa3b800be1f4a7e8"

@@ -1,0 +1,17 @@
+{
+  "name": "swimsync-mcp",
+  "private": true,
+  "type": "module",
+  "description": "SwimSync as a remote MCP server: the same functions as the command, run as JavaScript in a sandbox.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "^0.31.0",
+    "quickjs-emscripten-core": "^0.31.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

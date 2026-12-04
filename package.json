@@ -1,6 +1,6 @@
 {
   "name": "swimsync",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "private": true,
   "description": "Have an AI build the entries file a swim coach imports into Hy-Tek Meet Manager, from a roster, a photo of a lineup or a past meet file.",
   "keywords": [

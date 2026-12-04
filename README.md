@@ -9,12 +9,31 @@ import into Hy-Tek Meet Manager. Free, with no account and nothing to install.
   last week's meet file all work. There's nothing to retype.
 - **Make a change in one sentence.** "Sam's out sick, Alex takes the 100 free"
   gets you a new file, from wherever you are.
+- **Seed times from your results.** Give it past meet files or results and it
+  seeds each swimmer with their best time. A free relay's lead-off counts: the
+  400 free relay lead-off is a 100 free time. Relay seeds are yours to give;
+  without one, a relay uses a time the same four swam (in a medley, on the same
+  strokes). Events with no time go in as NT.
 - **Catch mistakes before the host does.** It stops and asks when a swimmer is
   over the event limit, a name isn't on your roster, or a relay is short a swimmer.
 - **See exactly what's in the file.** You get the lineup back event by event, read
   from the file itself, to check against your notes.
 
 ## Use it
+
+There are two ways. Both give you the same file.
+
+**As a connector.** Add this as a custom connector in Claude or ChatGPT, once:
+
+```
+https://swimsync.me/mcp
+```
+
+Then open a chat and say what you need, with whatever you have for the meet. To
+use a past meet file, the AI sends you a link where you can upload it. You get
+back a link to a page with the zip to import and a readback of what's in it.
+
+**With the kit**, in an AI that can run code:
 
 1. Download `swimsync-kit.zip` from
    [Releases](https://github.com/drewbloom/swimsync/releases/latest).
@@ -25,13 +44,13 @@ import into Hy-Tek Meet Manager. Free, with no account and nothing to install.
 
 > Unzip this. Run `node swimsync.mjs guide` and follow it. Here's what I need for my meet:
 
-For example:
+Either way, say what you need in your own words. For example:
 
 - "Entries for Tuesday's dual at Lincoln, girls, here's my lineup."
 - "Here's last week's file. Sam's out sick, Alex takes the 100 free."
 
-The AI asks about anything it can't read or that looks wrong, then gives you two
-files: the zip to import, and a readback `.txt` of what's in it:
+The AI asks about anything it can't read or that looks wrong, then gives you the
+zip to import and a readback of what's in it:
 
 ```
 Event 8 Girls 50 Yard Freestyle Varsity
@@ -43,16 +62,16 @@ Event 24 Girls 400 Yard Freestyle Relay Varsity
     A  3:52.61  1) Quantile, Reese 11  2) Bootstrap, Naomi 11  3) Histogram, Lily 10  4) Median, Layla 10
 ```
 
-**Check the `.txt` against your notes before you use the file.** It's read from the
-zip itself, so it's the sure record of what's in the file, even if your AI writes
-the lineup out differently in the chat. The tool can tell a file is valid, but only
-you can tell it's right.
+**Check the readback against your notes before you use the file.** It's read from
+the zip itself, so it's the sure record of what's in the file, even if your AI
+writes the lineup out differently in the chat. The tool can tell a file is valid,
+but only you can tell it's right.
 
 Import the zip in Meet Manager as you would any team's entries, or send it to the
 host. SwimSync is new, so try it on a copy of your meet first.
 
-Your AI needs to be able to run code. In Claude, that's Settings > Capabilities >
-"Code execution and file creation".
+The kit needs an AI that can run code. In Claude, that's Settings > Capabilities >
+"Code execution and file creation". The connector doesn't.
 
 ## Which meets it covers
 
@@ -61,8 +80,8 @@ Event numbers should match the host's meet, so anything from the host comes firs
 | Your meet | What to give the AI |
 |---|---|
 | Any meet you have a file for | A past file of the meet, or the host's Meet Events zip, announcement or heat sheet |
-| High school dual, nothing from the host yet | Nothing extra. The standard high school order of events is built in. Tell it girls, boys or both; diving or not; and how JV is numbered. It shows you the numbered list to check against the host's |
-| College, club, Masters, summer league, invitational | The host's event list. These meets each set their own events |
+| High school dual or invitational, nothing from the host yet | Nothing extra. The standard high school order of events is built in. Tell it girls, boys or both; diving or not; and how JV is numbered. It shows you the numbered list to check against the host's |
+| College, club, Masters, summer league | The host's event list. These meets each set their own events |
 
 The AI checks each swimmer against the meet's limits:
 
@@ -78,8 +97,15 @@ readback.
 
 ## Your swimmers' information
 
-SwimSync has no server and keeps nothing. It runs in your AI's code sandbox, and
-your roster stays in your chat, which is with your AI provider under your account.
+Your roster stays in your chat, which is with your AI provider under your account.
+
+The kit has no server and keeps nothing: it runs in your AI's code sandbox.
+
+The connector runs the same code on swimsync.me, from the [mcp](mcp) folder of this
+repository. It doesn't log what your AI sends it. It keeps only the files you build
+or upload, so you can download or read them, and deletes them after 24 hours. Each
+one is encrypted with a key that's only in its link, so it can't be opened without
+the link.
 
 ## How it works
 
@@ -119,6 +145,12 @@ swimsync events <program>                 Print a built-in program's numbered ev
 swimsync build <lineup.txt>               Check a lineup, write the zip and a readback .txt
 ```
 
+The connector has one tool, `swimsync`, which runs the JavaScript the AI sends in
+a sandbox with these same commands as functions: `swimsync.guide()`,
+`swimsync.read(file)`, `swimsync.roster([files])`, `swimsync.events(program)` and
+`swimsync.build(lineup)`, plus `swimsync.upload()` for a coach's upload link. A
+file is a link from `upload` or `build`, or a `.hy3` file's text.
+
 ## Develop
 
 ```sh
@@ -128,7 +160,19 @@ npm run typecheck
 npm run build      # dist/swimsync.mjs and dist/swimsync-kit.zip
 ```
 
-The tool has no runtime dependencies, and it bundles into one file.
+The tool has no runtime dependencies, and it bundles into one file. Both the
+command (`src/cli.ts`) and the connector (`mcp/`) run `src/api.ts`.
+
+The connector is a Cloudflare Worker. The JavaScript runs in QuickJS compiled to
+WebAssembly, and the files wait in Workers KV:
+
+```sh
+cd mcp
+npm install
+npx wrangler dev                 # http://localhost:8787/mcp
+node scripts/smoke.mjs           # build, download, upload and read against it
+npx wrangler deploy
+```
 
 Please don't commit real meet files: they hold minors' names.
 

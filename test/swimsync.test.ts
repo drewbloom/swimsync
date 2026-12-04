@@ -782,6 +782,28 @@ describe('the command, bundled into one file', () => {
     expect(guide).not.toMatch(/code block/);
   });
 
+  it('says where seed times come from, counting a free relay lead-off', () => {
+    const guide = run('guide').stdout;
+    expect(guide).toMatch(/lead-off of a 200 free relay is a 50 free time/);
+    expect(guide).toMatch(/400 free relay a 100 free time/);
+  });
+
+  it('seeds a relay only from the coach or from the same four swimmers', () => {
+    const guide = run('guide').stdout;
+    expect(guide).toMatch(/If the coach hasn't said whether they want seed times, ask/);
+    expect(guide).toMatch(/A relay's seed comes from the coach/);
+    expect(guide).toMatch(/only if the same four swam it \(in a medley, each on the same stroke\)/);
+    expect(guide).toMatch(/Never work one out yourself/);
+    expect(guide).not.toMatch(/even if its swimmers changed/);
+  });
+
+  it('lets a high school invitational use a program', () => {
+    const guide = run('guide').stdout;
+    expect(guide).toMatch(/A high school meet, dual or invitational, with nothing from the host: a PROGRAM/);
+    expect(guide).not.toMatch(/summer league and invitational/);
+    expect(guide).not.toMatch(/your guess/);
+  });
+
   it('reads a lineup a Windows editor saved with a byte order mark', () => {
     writeFileSync(join(dir, 'bom.txt'), `\ufeff${HEAD.replace('Test Dual', 'Bom Dual')}${FOUR}ENTRY: 7 | One, Ann | NT\n`);
     expect(run('build', 'bom.txt').status).toBe(0);
