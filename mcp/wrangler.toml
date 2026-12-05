@@ -22,3 +22,8 @@ enabled = false
 [[kv_namespaces]]
 binding = "FILES"
 id = "5ed8b6216cca4c17aa3b800be1f4a7e8"
+
+# Public values that prove swimsync.me is ours: to the MCP Registry (the public half of
+# its signing key) and, once OpenAI issues one, to OpenAI for the ChatGPT app.
+[vars]
+MCP_REGISTRY_KEY = "aNYGlnz6VdIag1BhD77mpCUiNPO+Acrl32lLN2L7Ybg="

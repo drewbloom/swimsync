@@ -1,0 +1,11 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "me.swimsync/swimsync",
+  "title": "SwimSync",
+  "description": "Builds the entries file a swim coach imports into Hy-Tek Meet Manager, from a lineup or past meets.",
+  "version": "0.3.0",
+  "websiteUrl": "https://swimsync.me",
+  "repository": { "url": "https://github.com/drewbloom/swimsync", "source": "github" },
+  "icons": [{ "src": "https://swimsync.me/icon.png", "mimeType": "image/png", "sizes": ["512x512"] }],
+  "remotes": [{ "type": "streamable-http", "url": "https://swimsync.me/mcp" }]
+}

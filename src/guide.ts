@@ -1,7 +1,7 @@
 /** What an AI reads to use this tool. It's the whole of the product's instructions. */
 
-/** How the AI reaches the tool: the swimsync command in its own sandbox, or the swimsync tool of the MCP server. */
-export type Surface = 'command' | 'tool';
+/** How the AI reaches the tool: the swimsync command in its own sandbox, the MCP server's swimsync tool (code), or its separate tools. */
+export type Surface = 'command' | 'tool' | 'tools';
 
 const COMMANDS: Record<Surface, string> = {
   command: `Below, "swimsync" means however you just ran this: npx swimsync, or node swimsync.mjs.
@@ -19,13 +19,25 @@ const COMMANDS: Record<Surface, string> = {
   swimsync.upload()                   A link where the coach uploads a meet file (.zip or .hy3) from their phone or computer
 
 A file is a link from upload or build, or a .hy3 file's text. Pass links exactly as you got them.`,
+  tools: `Use these tools:
+
+  read(file, team?)          An existing file as a lineup, to change it or reuse its roster
+  roster(files, team?)       Past files merged into one roster, with each swimmer's best times
+  events(program)            A built-in program's numbered events
+  build(lineup)              Check the lineup. If it passes, a link to download the zip, with its readback
+  upload()                   A link where the coach uploads a meet file (.zip or .hy3) from their phone or computer
+
+A file is a link from upload or build, or a .hy3 file's text. Pass links exactly as you got them.`,
 };
+
+const ONLINE_HANDOVER = `- When build passes, give the coach the download link, and ask them to check the readback on that page against their notes. It's read from the zip itself, so it's the only sure record of what's in the file. The tool can tell a file is valid; only the coach can tell it's right.
+- If the coach has a meet file (a .zip or .hy3) for you to read, call upload and send them the link. When they say it's uploaded, read it.`;
 
 const HANDOVER: Record<Surface, string> = {
   command: `- When build passes, give the coach the zip and the readback .txt, and ask them to check the .txt against their notes. It's read from the zip itself, so it's the only sure record of what's in the file. The tool can tell a file is valid; only the coach can tell it's right.
 - Don't edit the zip, the hy3 or the .txt yourself.`,
-  tool: `- When build passes, give the coach the download link, and ask them to check the readback on that page against their notes. It's read from the zip itself, so it's the only sure record of what's in the file. The tool can tell a file is valid; only the coach can tell it's right.
-- If the coach has a meet file (a .zip or .hy3) for you to read, call upload and send them the link. When they say it's uploaded, read it.`,
+  tool: ONLINE_HANDOVER,
+  tools: ONLINE_HANDOVER,
 };
 
 export const guide = (surface: Surface) => `SwimSync makes the entries file a coach imports into Hy-Tek Meet Manager, for any kind of swim meet.

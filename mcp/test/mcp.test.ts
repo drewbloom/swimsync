@@ -74,6 +74,13 @@ describe('the MCP endpoint', () => {
     expect((await rpc('initialize', {})).result.serverInfo.version).toBe(version);
   });
 
+  it('is listed in the MCP Registry under the same version', () => {
+    const { version } = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf8'));
+    const listing = JSON.parse(readFileSync(join(import.meta.dirname, '../../server.json'), 'utf8'));
+    expect(listing.version).toBe(version);
+    expect(listing.remotes).toEqual([{ type: 'streamable-http', url: 'https://swimsync.me/mcp' }]);
+  });
+
   it('lists one tool whose description fits in what a client reads', async () => {
     const { result } = await rpc('tools/list');
     expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['swimsync']);
@@ -370,3 +377,114 @@ describe('the sandbox', () => {
 
 beforeAll(fresh);
 afterAll(fresh);
+
+const callAt = async (path: string, method: string, params?: object) => {
+  const res = await request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+  return (await res.json()) as { result?: any; error?: { code: number; message: string } };
+};
+const tool = async (name: string, args: object = {}) => {
+  const { result } = await callAt('/chatgpt', 'tools/call', { name, arguments: args });
+  return { text: result.content[0].text as string, isError: result.isError as boolean };
+};
+
+describe('the separate tools, for apps that want one tool per function', () => {
+  it('lists the six functions as tools, each saying plainly whether it writes', async () => {
+    const { result } = await callAt('/chatgpt', 'tools/list');
+    const tools = result.tools as { name: string; title: string; description: string; inputSchema: any; annotations: Record<string, unknown> }[];
+    expect(tools.map((t) => t.name)).toEqual(['guide', 'read', 'roster', 'events', 'build', 'upload']);
+    for (const t of tools) {
+      expect(t.title).toBeTruthy();
+      expect(t.description.length).toBeLessThan(1000);
+      expect(t.inputSchema.additionalProperties).toBe(false);
+      expect(t.annotations).toMatchObject({ destructiveHint: false, openWorldHint: false });
+      expect(t.annotations.readOnlyHint).toBe(!['build', 'upload'].includes(t.name));
+    }
+  });
+
+  it('says hello like the code tool does', async () => {
+    const { result } = await callAt('/chatgpt', 'initialize', { protocolVersion: '2025-06-18' });
+    expect(result.serverInfo.name).toBe('swimsync');
+    expect(result.capabilities).toEqual({ tools: {} });
+  });
+
+  it('gives a guide written for tools, not code', async () => {
+    const { text } = await tool('guide');
+    expect(text).toContain('build(lineup)');
+    expect(text).toContain('give the coach the download link');
+    expect(text).not.toContain('return swimsync');
+  });
+
+  it('builds a file behind a link and reads it back by that link', async () => {
+    fresh();
+    const built = await tool('build', { lineup: LINEUP });
+    expect(built.isError).toBe(false);
+    expect(built.text).toContain('Download it here');
+    const read = await tool('read', { file: linkIn(built.text) });
+    expect(read.text).toContain('SWIMMER: One, Ann');
+  });
+
+  it('takes an upload from the coach and makes a roster from it', async () => {
+    fresh();
+    const link = linkIn((await tool('upload')).text);
+    const built = await tool('build', { lineup: LINEUP });
+    const zip = (await request(`${new URL(linkIn(built.text)).pathname}/zip`)).body!;
+    const form = new FormData();
+    form.append('file', new File([await new Response(zip).arrayBuffer()], 'entries.zip'));
+    expect((await postForm(new URL(link).pathname, form)).status).toBe(200);
+    expect((await tool('roster', { files: [link] })).text).toContain('SWIMMER: One, Ann');
+  });
+
+  it('prints a program\'s events', async () => {
+    expect((await tool('events', { program: 'iowa-girls-dual' })).text).toContain('Event 1 Girls 200 Yard Medley Relay');
+  });
+
+  it('reports a function\'s error as a tool error, and an unknown tool as a protocol error', async () => {
+    const bad = await tool('read', { file: 'not a file' });
+    expect(bad.isError).toBe(true);
+    expect(bad.text).toMatch(/isn't a file this can read/);
+    expect((await callAt('/chatgpt', 'tools/call', { name: 'swimsync', arguments: {} })).error?.code).toBe(-32602);
+  });
+
+  it('keeps the code tool to itself at /mcp', async () => {
+    const { result } = await rpc('tools/list');
+    expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['swimsync']);
+  });
+});
+
+describe('the site', () => {
+  it('serves the home, help, privacy and terms pages for anyone to find', async () => {
+    for (const path of ['/', '/help', '/privacy', '/terms']) {
+      const res = await request(path);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get('Content-Type')).toContain('text/html');
+      expect(res.headers.get('X-Robots-Tag')).toBeNull();
+      expect(await res.text()).toContain('<h1');
+    }
+    const home = await (await request('/')).text();
+    expect(home).toContain(`${ORIGIN}/mcp`);
+    expect(home).toContain('https://github.com/drewbloom/swimsync');
+    expect(await (await request('/privacy')).text()).toContain('24 hours');
+  });
+
+  it('keeps download and upload pages out of search engines', async () => {
+    const res = await request('/u/abcdefghijklmnopqrstuvwx');
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
+  it('serves its icon', async () => {
+    const svg = await request('/icon.svg');
+    expect(svg.headers.get('Content-Type')).toBe('image/svg+xml');
+    const png = await request('/icon.png');
+    expect(png.headers.get('Content-Type')).toBe('image/png');
+    expect(new Uint8Array(await png.arrayBuffer()).slice(1, 4)).toEqual(new Uint8Array([0x50, 0x4e, 0x47]));
+  });
+
+  it('proves the domain to the MCP Registry and to OpenAI, once it has their values', async () => {
+    expect((await request('/.well-known/mcp-registry-auth')).status).toBe(404);
+    expect((await request('/.well-known/openai-apps-challenge')).status).toBe(404);
+    const withKeys = { ...env, MCP_REGISTRY_KEY: 'abc123', OPENAI_APPS_CHALLENGE: 'token-xyz' };
+    const at = (path: string) => handle(new Request(`${ORIGIN}${path}`), withKeys, QuickJS);
+    expect(await (await at('/.well-known/mcp-registry-auth')).text()).toBe('v=MCPv1; k=ed25519; p=abc123');
+    expect(await (await at('/.well-known/openai-apps-challenge')).text()).toBe('token-xyz');
+  });
+});

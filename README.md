@@ -32,6 +32,8 @@ https://swimsync.me/mcp
 Then open a chat and say what you need, with whatever you have for the meet. To
 use a past meet file, the AI sends you a link where you can upload it. You get
 back a link to a page with the zip to import and a readback of what's in it.
+[swimsync.me/help](https://swimsync.me/help) has the steps for each app and some
+example prompts.
 
 **With the kit**, in an AI that can run code:
 
@@ -150,6 +152,11 @@ a sandbox with these same commands as functions: `swimsync.guide()`,
 `swimsync.read(file)`, `swimsync.roster([files])`, `swimsync.events(program)` and
 `swimsync.build(lineup)`, plus `swimsync.upload()` for a coach's upload link. A
 file is a link from `upload` or `build`, or a `.hy3` file's text.
+
+At `https://swimsync.me/chatgpt` the same six functions are six separate tools, for
+apps that want one tool per operation. The connector is listed in the
+[MCP Registry](https://registry.modelcontextprotocol.io) as `me.swimsync/swimsync`
+([server.json](server.json)).
 
 ## Develop
 

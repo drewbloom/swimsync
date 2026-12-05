@@ -4,7 +4,7 @@
  * text instead of paths, and a download link instead of files on disk.
  */
 import * as api from '../../src/api.ts';
-import { guide } from '../../src/guide.ts';
+import { guide, type Surface } from '../../src/guide.ts';
 import type { UnzipBudget } from '../../src/hy3/zip.ts';
 import type { Functions } from './sandbox.ts';
 import { HOURS, newToken, type Stored } from './store.ts';
@@ -75,11 +75,12 @@ const teamOf = (team: unknown) => {
   return code === undefined || code === null || code === '' ? undefined : String(code);
 };
 
-export function functions(s: Session): Functions {
+/** The functions the code (or, at /chatgpt, each tool) calls. `surface` picks the guide's wording. */
+export function functions(s: Session, surface: Exclude<Surface, 'command'> = 'tool'): Functions {
   // Shared by every read and roster in the run.
   const unzip: UnzipBudget = { left: UNZIP_BYTES_PER_RUN };
   return {
-    guide: () => guide('tool'),
+    guide: () => guide(surface),
     events: (program) => {
       if (typeof program !== 'string' || !program.trim()) throw new Error("events needs a program's words, like swimsync.events('high-school girls diving jv-first').");
       return api.events(program);
@@ -122,3 +123,60 @@ export function functions(s: Session): Functions {
     },
   };
 }
+
+// The same functions as separate tools, for apps whose rules want one tool per operation (ChatGPT's do).
+const text = (description: string) => ({ type: 'string', description });
+const FILE = "A link from upload or build, passed exactly as you got it, or a .hy3 file's text.";
+const TEAM = text("The team's code, if the file holds more than one team.");
+const schema = (properties: Record<string, object>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
+const reads = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+// build and upload each make something new that expires in a day; they never change or delete anything.
+const makes = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
+export const SEPARATE_TOOLS = [
+  {
+    name: 'guide',
+    title: 'How to use SwimSync',
+    description: "How to write a lineup, where a meet's events come from, the limits each swimmer is checked against, and how to work with the coach. Call this first, before the other SwimSync tools.",
+    inputSchema: schema({}),
+    annotations: { title: 'How to use SwimSync', ...reads },
+  },
+  {
+    name: 'read',
+    title: 'Read a meet file',
+    description: 'An existing meet file (a .zip or .hy3 from Meet Manager or Team Manager) as a lineup, to change it or reuse its roster.',
+    inputSchema: schema({ file: text(FILE), team: TEAM }, ['file']),
+    annotations: { title: 'Read a meet file', ...reads },
+  },
+  {
+    name: 'roster',
+    title: 'Make a roster from past meets',
+    description: "Past meet files merged into one roster, with each swimmer's best times, to use as seed times.",
+    inputSchema: schema({ files: { type: 'array', items: text(FILE), minItems: 1, maxItems: 10, description: 'Up to 10 meet files.' }, team: TEAM }, ['files']),
+    annotations: { title: 'Make a roster from past meets', ...reads },
+  },
+  {
+    name: 'events',
+    title: "List a program's events",
+    description: "A built-in high school program's numbered events. The guide says which words make a program.",
+    inputSchema: schema({ program: text("The program's words, like high-school girls diving jv-first.") }, ['program']),
+    annotations: { title: "List a program's events", ...reads },
+  },
+  {
+    name: 'build',
+    title: 'Build the entries file',
+    description: `Checks a lineup written as the guide says. If it passes, makes the entries zip to import into Hy-Tek Meet Manager and returns a download link, which works for ${HOURS} hours, with a readback of what's in the zip. If not, returns the problems and makes no file.`,
+    inputSchema: schema({ lineup: text('The lineup, one line per item, starting MEET: ...') }, ['lineup']),
+    annotations: { title: 'Build the entries file', ...makes },
+  },
+  {
+    name: 'upload',
+    title: 'Get an upload link',
+    description: `A link where the coach uploads a meet file (.zip or .hy3) from their phone or computer, for read or roster. It works for ${HOURS} hours.`,
+    inputSchema: schema({}),
+    annotations: { title: 'Get an upload link', ...makes },
+  },
+];
+
+/** Each tool's arguments, in the order its function takes them. */
+export const ARGUMENTS: Record<string, string[]> = { guide: [], read: ['file', 'team'], roster: ['files', 'team'], events: ['program'], build: ['lineup'], upload: [] };
