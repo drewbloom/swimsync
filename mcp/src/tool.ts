@@ -5,6 +5,7 @@
  */
 import * as api from '../../src/api.ts';
 import { guide } from '../../src/guide.ts';
+import type { UnzipBudget } from '../../src/hy3/zip.ts';
 import type { Functions } from './sandbox.ts';
 import { HOURS, newToken, type Stored } from './store.ts';
 
@@ -65,12 +66,18 @@ function filesFrom(file: unknown, s: Session): api.InFile[] {
   throw new Error('That isn\'t a file this can read. A file is a link from upload or build (pass it exactly as you got it), or a .hy3 file\'s text.');
 }
 
+// Far past any real meet file, and well inside the Worker's memory: a small zip can unpack to far more.
+const UNZIP_BYTES_PER_RUN = 8 * 1024 * 1024;
+const MAX_ROSTER_FILES = 10;
+
 const teamOf = (team: unknown) => {
   const code = team && typeof team === 'object' ? (team as { team?: unknown }).team : team;
   return code === undefined || code === null || code === '' ? undefined : String(code);
 };
 
 export function functions(s: Session): Functions {
+  // Shared by every read and roster in the run.
+  const unzip: UnzipBudget = { left: UNZIP_BYTES_PER_RUN };
   return {
     guide: () => guide('tool'),
     events: (program) => {
@@ -80,12 +87,14 @@ export function functions(s: Session): Functions {
     read: (file, team) => {
       const files = filesFrom(file, s);
       if (files.length > 1) throw new Error(`That upload holds ${files.length} files. read takes one; to merge them into one roster, use swimsync.roster.`);
-      return api.read(files[0]!, teamOf(team));
+      return api.read(files[0]!, teamOf(team), unzip);
     },
     roster: (files, team) => {
       const list = Array.isArray(files) ? files : [files];
       if (!list.length) throw new Error('roster needs at least one past meet file.');
-      return api.roster(list.flatMap((f) => filesFrom(f, s)), teamOf(team));
+      const all = list.flatMap((f) => filesFrom(f, s));
+      if (all.length > MAX_ROSTER_FILES) throw new Error(`That's ${all.length} files. roster takes at most ${MAX_ROSTER_FILES} at once; use the most recent meets.`);
+      return api.roster(all, teamOf(team), unzip);
     },
     build: (lineup) => {
       if (typeof lineup !== 'string') throw new Error('build takes the lineup as text, one line per item, like swimsync.build(`MEET: ...`).');

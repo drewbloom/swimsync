@@ -11,13 +11,14 @@ export interface Env {
   FILES: Kv;
 }
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 const SOURCE = 'https://github.com/drewbloom/swimsync';
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 const MAX_LINKS = 10;
 const MAX_CODE_CHARS = 500_000;
 const MAX_MCP_BYTES = 2 * 1024 * 1024;
+const MAX_BATCH = 10;
 
 const TOOL = {
   name: 'swimsync',
@@ -62,6 +63,7 @@ async function mcp(request: Request, env: Env, QuickJS: QuickJSWASMModule, origi
     return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
   }
   const batch = Array.isArray(body);
+  if (Array.isArray(body) && body.length > MAX_BATCH) return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: `A batch can hold at most ${MAX_BATCH} messages` } });
   const replies = (await Promise.all(((batch ? body : [body]) as unknown[]).map((m) => answer(m as Message, env, QuickJS, origin)))).filter((r) => r !== null);
   if (!replies.length) return new Response(null, { status: 202, headers: CORS });
   return json(batch ? replies : replies[0]);

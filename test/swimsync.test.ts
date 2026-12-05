@@ -628,6 +628,14 @@ describe('a hostile zip', () => {
     const data = Buffer.from(writeEntriesFile(guest), 'latin1');
     expect(readZip(writeZip([{ name: 'Hfile001.hy3', data }], new Date(2026, 9, 12)))[0]!.data.length).toBe(data.length);
   });
+
+  it('can share one smaller budget across every zip a caller opens', () => {
+    const one = writeZip([{ name: 'Hfile001.hy3', data: zeros(1) }], new Date(2026, 9, 12));
+    const budget = { left: 1.5 * 1024 * 1024 };
+    expect(readZip(one, budget)[0]!.data.length).toBe(1024 * 1024);
+    expect(budget.left).toBe(0.5 * 1024 * 1024);
+    expect(() => readZip(one, budget)).toThrow(/too large/);
+  });
 });
 
 describe('the readback', () => {

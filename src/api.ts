@@ -6,7 +6,7 @@
 import { parseHy3 } from './hy3/parse.ts';
 import type { Hy3File, Stroke, TeamRoster } from './hy3/model.ts';
 import { writeEntriesFile } from './hy3/write.ts';
-import { readZip, writeZip } from './hy3/zip.ts';
+import { readZip, writeZip, type UnzipBudget } from './hy3/zip.ts';
 import { clock, fromFile, lastFirst, lineupText, nameFromFile, parseLineup } from './lineup.ts';
 import { resolveProgram } from './programs.ts';
 import { eventTitle, readback } from './readback.ts';
@@ -42,10 +42,10 @@ const latin1 = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
 const FRESH_COPY = 'Ask for a fresh copy of the file.';
 
 /** A .hy3, or a zip holding one, as a meet file. */
-export function readMeetFile({ name, bytes }: InFile, note: Note): Hy3File {
+export function readMeetFile({ name, bytes }: InFile, note: Note, budget?: UnzipBudget): Hy3File {
   let text = latin1(bytes);
   if (isZipBytes(bytes)) {
-    const files = openZip(bytes, name);
+    const files = openZip(bytes, name, budget);
     const hy3s = files.filter((z) => /\.hy3$/i.test(z.name));
     if (!hy3s.length) {
       if (files.some((z) => /\.(ev3|hyv)$/i.test(z.name))) throw new Error(`${name} is the host's event list, with no entries in it. Unzip it, read the events, write them as EVENT lines and show the coach what you wrote.`);
@@ -66,9 +66,9 @@ export function readMeetFile({ name, bytes }: InFile, note: Note): Hy3File {
   }
 }
 
-function openZip(bytes: Uint8Array, name: string) {
+function openZip(bytes: Uint8Array, name: string, budget?: UnzipBudget) {
   try {
-    return readZip(bytes);
+    return readZip(bytes, budget);
   } catch (e) {
     const { message } = e as Error;
     throw new Error(/too large/i.test(message) ? `${name}: ${message}` : `${name} is damaged or isn't really a zip, so it can't be opened. ${FRESH_COPY}`);
@@ -84,11 +84,11 @@ function pickTeam(file: Hy3File, code: string | undefined, name: string, note: N
   return team;
 }
 
-/** An existing file as a lineup, to change it or reuse its roster. */
-export function read(file: InFile, team?: string): string {
+/** An existing file as a lineup, to change it or reuse its roster. `budget` caps how far its zip may unpack. */
+export function read(file: InFile, team?: string, budget?: UnzipBudget): string {
   const out: string[] = [];
   const note: Note = (line) => out.push(line);
-  const meetFile = readMeetFile(file, note);
+  const meetFile = readMeetFile(file, note, budget);
   const { swimmers, entries, relays, ...info } = pickTeam(meetFile, team, file.name, note);
   out.push(`${FROM_FILE}\n${lineupText({ meet: meetFile.meet, team: info, swimmers, entries, relays })}`);
   return out.join('\n');
@@ -96,15 +96,15 @@ export function read(file: InFile, team?: string): string {
 
 const STROKE: Record<Stroke, string> = { A: 'Free', B: 'Back', C: 'Breast', D: 'Fly', E: 'IM', F: 'Diving', G: 'Diving', H: 'Diving' };
 
-/** Past files merged into one roster, with each swimmer's best times. */
-export function roster(files: InFile[], code?: string): string {
+/** Past files merged into one roster, with each swimmer's best times. `budget` caps how far their zips may unpack, together. */
+export function roster(files: InFile[], code?: string, budget?: UnzipBudget): string {
   const out: string[] = [];
   const note: Note = (line) => out.push(line);
   const swimmers = new Map<string, TeamRoster['swimmers'][number]>();
   const best = new Map<string, { label: string; time: number }>();
   let lastTeam = '';
   for (const f of files) {
-    const file = readMeetFile(f, note);
+    const file = readMeetFile(f, note, budget);
     const team = pickTeam(file, code, f.name, note);
     lastTeam = `${fromFile(team.code)} | ${fromFile(team.name)}`;
     const byId = new Map(team.swimmers.map((s) => [s.id, s]));

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import variant from '@jitl/quickjs-wasmfile-release-sync';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { writeResultsFile } from '../../src/hy3/write.ts';
-import { readZip } from '../../src/hy3/zip.ts';
+import { readZip, writeZip } from '../../src/hy3/zip.ts';
 import { mockDualMeet } from '../../test/mock/dual-meet.ts';
 import { handle, type Env } from '../src/app.ts';
 import { loadEngine, runCode } from '../src/sandbox.ts';
@@ -87,6 +87,12 @@ describe('the MCP endpoint', () => {
     expect((await rpc('resources/list')).error?.code).toBe(-32601);
     expect((await rpc('tools/call', { name: 'other', arguments: {} })).error?.message).toContain('The only tool is swimsync');
     expect((await request('/mcp')).status).toBe(405);
+  });
+
+  it('refuses a batch of more than 10 messages', async () => {
+    const batch = Array.from({ length: 11 }, (_, i) => ({ jsonrpc: '2.0', id: i, method: 'tools/list' }));
+    const res = await request('/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(batch) });
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/10/);
   });
 });
 
@@ -208,6 +214,25 @@ describe('the swimsync tool', () => {
     expect(result.content[0].text).toContain('TEAM: HALL');
   });
 
+  it('opens at most 8 MB of zips in one run, so a small zip can\'t unpack into a huge one', async () => {
+    const zipOf = (mb: number) => Buffer.from(writeZip([{ name: 'Hfile001.hy3', data: Buffer.alloc(mb * 1024 * 1024, 0x41) }], new Date(2026, 9, 12))).toString('base64');
+    const bomb = await run(`return swimsync.read("${zipOf(9)}")`);
+    expect(bomb.isError).toBe(true);
+    expect(bomb.text).toMatch(/too large/);
+    const five = zipOf(5);
+    const twice = await run(`try { swimsync.read("${five}") } catch (e) { if (/too large/.test(e.message)) return 'first: ' + e.message } return swimsync.read("${five}")`);
+    expect(twice.text).toMatch(/^PROBLEM: .*too large/);
+    const again = await run(`return swimsync.read("${five}")`);
+    expect(again.text).not.toMatch(/too large/);
+  });
+
+  it('takes at most 10 files in one roster', async () => {
+    const text = writeResultsFile(mockDualMeet().results);
+    const { text: out, isError } = await run(`return swimsync.roster(Array(11).fill(${JSON.stringify(text)}), 'HALL')`);
+    expect(isError).toBe(true);
+    expect(out).toMatch(/at most 10/);
+  });
+
   it('refuses code too big to be a lineup, pointing at upload', async () => {
     const { text, isError } = await run(`return "${'x'.repeat(500_001)}".length`);
     expect(isError).toBe(true);
@@ -234,7 +259,7 @@ describe('the swimsync tool', () => {
 
 describe('the sandbox', () => {
   const FUNCTIONS = { echo: (x: unknown) => x, fail: () => { throw new Error('it broke'); } };
-  const LIMITS = { ms: 5000, steps: 20_000, calls: 50, stackBytes: 512 * 1024, resultChars: 1000, logChars: 1000 };
+  const LIMITS = { ms: 5000, steps: 20_000, calls: 50, stackBytes: 512 * 1024, resultChars: 1000, logChars: 1000, argChars: 1000 };
   const sandbox = (code: string, ms = 5000) => runCode(QuickJS, code, FUNCTIONS, { ...LIMITS, ms });
 
   it('returns text as it is and anything else as JSON', () => {
@@ -293,6 +318,42 @@ describe('the sandbox', () => {
 
   it('cuts a huge result, saying so', () => {
     expect(sandbox('return "x".repeat(5000)').text).toContain('\n… The result was cut at 1000 characters.');
+  });
+
+  it('refuses an argument too big to pass, before it leaves the sandbox', () => {
+    const echo = vi.fn((x: unknown) => x);
+    const r = runCode(QuickJS, 'return swimsync.echo("x".repeat(5000))', { echo }, LIMITS);
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/^PROBLEM: That's too much to pass to swimsync\.echo/);
+    expect(echo).not.toHaveBeenCalled();
+  });
+
+  it('cuts a huge error message and a huge console line, saying so', () => {
+    const thrown = sandbox('throw new Error("x".repeat(5000))');
+    expect(thrown.isError).toBe(true);
+    expect(thrown.text.length).toBeLessThan(1100);
+    expect(thrown.text).toContain('cut at 1000 characters');
+    const logged = sandbox('console.log("y".repeat(5000)); return "done"');
+    expect(logged.text.length).toBeLessThan(1300);
+    expect(logged.text).toContain('console output cut at 1000 characters');
+  });
+
+  it('still cuts to size when the code tampers with what the cutting uses', () => {
+    const tamper = 'String.prototype.slice = function () { return this + this + this; }; globalThis.String = (v) => "z".repeat(9000); Array.prototype.join = function () { return "w".repeat(9000); };';
+    for (const code of [
+      `${tamper} return "x".repeat(5000)`,
+      `${tamper} throw new Error("x".repeat(5000))`,
+      `${tamper} throw { message: { toString() { return "x".repeat(9000); } } }`,
+      `${tamper} console.log("y".repeat(5000), 1); return "done"`,
+    ]) {
+      expect(sandbox(code).text.length, code.slice(tamper.length)).toBeLessThan(1300);
+    }
+  });
+
+  it('says when a result can\'t be shown as JSON', () => {
+    const r = sandbox('const a = {}; a.self = a; return a');
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/circular/i);
   });
 
   it('caps how many calls a run makes', () => {

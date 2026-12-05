@@ -98,7 +98,12 @@ const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 const MAX_FILES = 256;
 const TOO_LARGE = 'This zip is too large to be a meet file';
 
-export function readZip(bytes: Uint8Array): ZipFile[] {
+/** How many bytes zips may still unpack to. Pass one to several readZip calls to share it across them. */
+export interface UnzipBudget {
+  left: number;
+}
+
+export function readZip(bytes: Uint8Array, budget: UnzipBudget = { left: MAX_TOTAL_BYTES }): ZipFile[] {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
   for (let i = b.length - 22; i >= Math.max(0, b.length - 22 - 0xffff); i--) {
@@ -111,7 +116,6 @@ export function readZip(bytes: Uint8Array): ZipFile[] {
 
   const count = b.readUInt16LE(end + 10);
   if (count > MAX_FILES) throw new Error(TOO_LARGE);
-  let total = 0;
   let p = b.readUInt32LE(end + 16);
   const out: ZipFile[] = [];
   for (let n = 0; n < count; n++) {
@@ -134,15 +138,15 @@ export function readZip(bytes: Uint8Array): ZipFile[] {
     if (method === 0) data = packed;
     else if (method === 8) {
       try {
-        data = inflateRawSync(packed, { maxOutputLength: MAX_FILE_BYTES });
+        data = inflateRawSync(packed, { maxOutputLength: Math.max(1, Math.min(MAX_FILE_BYTES, budget.left)) });
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') throw new Error(TOO_LARGE);
         throw e;
       }
     }
     else throw new Error(`${name} uses zip method ${method}; only stored and deflate are supported`);
-    total += data.length;
-    if (data.length > MAX_FILE_BYTES || total > MAX_TOTAL_BYTES) throw new Error(TOO_LARGE);
+    budget.left -= data.length;
+    if (data.length > MAX_FILE_BYTES || budget.left < 0) throw new Error(TOO_LARGE);
     if (crc32(data) !== crc) throw new Error(`${name} is corrupt: CRC mismatch`);
     out.push({ name, data, modified: fromDosTime(time, date) });
   }
