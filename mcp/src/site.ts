@@ -3,7 +3,7 @@
  * page shares, including the download and upload pages in app.ts.
  */
 import { HOURS } from './store.ts';
-import { ICON_PNG, ICON_SVG } from './icon.ts';
+import { ICON_ICO, ICON_PNG, ICON_SVG } from './icon.ts';
 
 export const SOURCE = 'https://github.com/drewbloom/swimsync';
 export const SUPPORT = 'support@swimsync.me';
@@ -83,7 +83,7 @@ export function page(title: string, body: string, options: PageOptions = {}): Re
   const { status = 200, index = false, script } = options;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
 <meta name="description" content="SwimSync: have Claude or ChatGPT build the entries file you import into Hy-Tek Meet Manager. Free and open source.">
-<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.png">
 <style>${STYLE}</style></head><body>
 <nav class="nav"><a class="brand" href="/">swim<span>sync</span></a><a href="/help">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="${SOURCE}">GitHub</a></nav>
 ${body}
@@ -270,8 +270,9 @@ export function terms(): Response {
   );
 }
 
-export function icon(kind: 'svg' | 'png'): Response {
+export function icon(kind: 'svg' | 'png' | 'ico'): Response {
   const cache = { 'Cache-Control': 'public, max-age=86400' };
   if (kind === 'svg') return new Response(ICON_SVG, { headers: { 'Content-Type': 'image/svg+xml', ...cache } });
-  return new Response(Uint8Array.from(atob(ICON_PNG), (c) => c.charCodeAt(0)), { headers: { 'Content-Type': 'image/png', ...cache } });
+  const [data, type] = kind === 'png' ? [ICON_PNG, 'image/png'] : [ICON_ICO, 'image/x-icon'];
+  return new Response(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), { headers: { 'Content-Type': type, ...cache } });
 }

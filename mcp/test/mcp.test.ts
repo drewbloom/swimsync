@@ -477,6 +477,9 @@ describe('the site', () => {
     const png = await request('/icon.png');
     expect(png.headers.get('Content-Type')).toBe('image/png');
     expect(new Uint8Array(await png.arrayBuffer()).slice(1, 4)).toEqual(new Uint8Array([0x50, 0x4e, 0x47]));
+    const ico = await request('/favicon.ico');
+    expect(ico.headers.get('Content-Type')).toBe('image/x-icon');
+    expect(new Uint8Array(await ico.arrayBuffer()).slice(0, 4)).toEqual(new Uint8Array([0, 0, 1, 0]));
   });
 
   it('proves the domain to the MCP Registry and to OpenAI, once it has their values', async () => {

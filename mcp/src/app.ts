@@ -53,7 +53,9 @@ export async function handle(request: Request, env: Env, QuickJS: QuickJSWASMMod
   if (path === '/help') return help(url.origin);
   if (path === '/privacy') return privacy();
   if (path === '/terms') return terms();
-  if (path === '/icon.svg' || path === '/icon.png') return icon(path.endsWith('svg') ? 'svg' : 'png');
+  if (path === '/icon.svg') return icon('svg');
+  if (path === '/icon.png') return icon('png');
+  if (path === '/favicon.ico') return icon('ico');
   if (path === '/.well-known/mcp-registry-auth' && env.MCP_REGISTRY_KEY) return plain(`v=MCPv1; k=ed25519; p=${env.MCP_REGISTRY_KEY}`);
   if (path === '/.well-known/openai-apps-challenge' && env.OPENAI_APPS_CHALLENGE) return plain(env.OPENAI_APPS_CHALLENGE);
   const match = /^\/([fu])\/([^/]+)(?:\/(zip|txt))?$/.exec(path);
