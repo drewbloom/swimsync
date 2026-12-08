@@ -181,7 +181,7 @@ node scripts/smoke.mjs           # build, download, upload and read against it
 npx wrangler deploy
 ```
 
-Please don't commit real meet files: they hold minors' names.
+Tests use the made-up meet in `test/mock/`, so the repo holds no real meet files.
 
 ## License
 

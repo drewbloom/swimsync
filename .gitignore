@@ -1,7 +1,7 @@
 node_modules/
 dist/
 .env*
-# Real meet files hold minors' names. They never belong in this repo.
+# Meet files stay out of the repo; tests use the made-up meet in test/mock/.
 *.hy3
 *.HY3
 *.cl2

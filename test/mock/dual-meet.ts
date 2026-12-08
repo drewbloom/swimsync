@@ -1,6 +1,6 @@
 /**
  * A made-up high school girls' dual meet, for testing files in Meet Manager
- * without anyone's real students: Hallucination High School (host, odd lanes)
+ * without anyone's real swimmers: Hallucination High School (host, odd lanes)
  * against Overfit Academy (guest, even lanes).
  *
  * It builds what each coach would hand Meet Manager (a lineup per team, with

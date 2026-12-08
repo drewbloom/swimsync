@@ -297,7 +297,6 @@ export function privacy(): Response {
 <div><dt>Sharing</dt><dd>None. We never sell your data, share it, or use it to train AI.</dd></div>
 <div><dt>Hosting</dt><dd>SwimSync runs on Cloudflare. Like any web host, Cloudflare handles your IP address to deliver the site. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</dd></div>
 <div><dt>Your AI app</dt><dd>Your chat is between you and the app you use, like Claude or ChatGPT. Its own privacy policy covers it.</dd></div>
-<div><dt>Children</dt><dd>Meet files often name swimmers under 18. We use them only to build the file you asked for, and delete them after ${HOURS} hours.</dd></div>
 <div><dt>Check it yourself</dt><dd>Everything swimsync.me runs is open source: <a href="${SOURCE}">${SOURCE.replace('https://', '')}</a>.</dd></div>
 <div><dt>Questions</dt><dd><a href="mailto:${SUPPORT}">${SUPPORT}</a></dd></div>
 </dl>

@@ -147,7 +147,7 @@ describe('what crawlers read', () => {
     const urls = [...xml.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/g)].map((m) => [m[1], m[2]]);
     expect(urls.map(([u]) => u)).toEqual(ROUTES.map((r) => `${SITE}${r.path}`));
     for (const g of GUIDES) expect(urls).toContainEqual([`${SITE}/guides/${g.slug}`, g.updated || g.date]);
-    expect(urls).toContainEqual([`${SITE}/privacy`, '2026-12-05']);
+    expect(urls).toContainEqual([`${SITE}/privacy`, '2026-12-08']);
     expect(xml).not.toMatch(/swimsync\.me\/(f\/|u\/|mcp<|chatgpt<)/);
   });
 

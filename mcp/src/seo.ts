@@ -20,7 +20,7 @@ const OG_IMAGE = `${SITE}/og.png`;
 export const UPDATED: Record<string, string> = {
   '/': '2026-12-08',
   '/help': '2026-12-08',
-  '/privacy': '2026-12-05',
+  '/privacy': '2026-12-08',
   '/terms': '2026-12-05',
   '/guides': '2026-12-08',
 };
