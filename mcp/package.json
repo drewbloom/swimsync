@@ -4,6 +4,7 @@
   "type": "module",
   "description": "SwimSync as a remote MCP server: the same functions as the command, run as JavaScript in a sandbox.",
   "scripts": {
+    "content": "node scripts/content.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
@@ -12,6 +13,8 @@
     "quickjs-emscripten-core": "^0.31.0"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "marked": "^18.4.1",
+    "wrangler": "^4.0.0",
+    "yaml": "^2.9.1"
   }
 }

@@ -35,6 +35,7 @@
   },
   "scripts": {
     "build": "node scripts/build.ts",
+    "pretest": "node mcp/scripts/content.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"

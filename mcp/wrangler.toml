@@ -9,6 +9,11 @@ routes = [{ pattern = "swimsync.me/*", zone_name = "swimsync.me" }]
 # Keep the workers.dev address working too.
 workers_dev = true
 
+# Builds src/content.gen.ts from content/ (the guides and the share card) before every deploy and dev run.
+[build]
+command = "node scripts/content.mjs"
+watch_dir = "content"
+
 # The sandbox stops runaway code itself (src/sandbox.ts); this backs it up.
 # Ordinary calls use 2 to 30 ms. Needs Workers Paid.
 [limits]

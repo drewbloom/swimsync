@@ -1,13 +1,15 @@
 /**
  * The server: MCP at /mcp (JSON-RPC over HTTP POST, no sessions) with one tool
  * that runs code, the same functions as separate tools at /chatgpt, a download
- * page for each build at /f/<token>, an upload page at /u/<token>, and the
- * site's own pages (site.ts).
+ * page for each build at /f/<token>, an upload page at /u/<token>, the site's
+ * own pages (site.ts, guides.ts), and what crawlers read (seo.ts).
  */
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { runCode } from './sandbox.ts';
 import { get, HOURS, put, TOKEN, type Kind, type Kv, type Stored } from './store.ts';
-import { esc, help, home, icon, page, privacy, SOURCE, terms } from './site.ts';
+import { connectorPage, esc, help, home, icon, notFound, og, page, privacy, SOURCE, terms } from './site.ts';
+import { guidePage, guidesHub } from './guides.ts';
+import { file, llmsTxt, robots, sitemap } from './seo.ts';
 import { ARGUMENTS, DESCRIPTION, functions, INPUT_SCHEMA, LINK, SEPARATE_TOOLS, type Session } from './tool.ts';
 
 export interface Env {
@@ -46,13 +48,26 @@ export async function handle(request: Request, env: Env, QuickJS: QuickJSWASMMod
   const path = url.pathname.replace(/\/+$/, '') || '/';
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (path === '/mcp' || path === '/chatgpt') {
-    if (request.method !== 'POST') return new Response('This MCP server takes POST requests.', { status: 405, headers: { Allow: 'POST', ...CORS } });
+    if (request.method !== 'POST') {
+      // Someone pasted the connector address into a browser: say what it's for. MCP clients get the plain answer.
+      const browser = request.method === 'GET' && (request.headers.get('Accept') ?? '').includes('text/html');
+      const res = browser ? connectorPage(path) : new Response('This MCP server takes POST requests.', { status: 405 });
+      res.headers.set('Allow', 'POST');
+      for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
+      return res;
+    }
     return mcp(request, env, QuickJS, url.origin, path === '/mcp' ? 'tool' : 'tools');
   }
-  if (path === '/') return home(url.origin);
-  if (path === '/help') return help(url.origin);
-  if (path === '/privacy') return privacy();
-  if (path === '/terms') return terms();
+  const site = sitePage(path, url.origin);
+  if (site) {
+    // One address per page: /help/ moves to /help.
+    if (url.pathname !== path && (request.method === 'GET' || request.method === 'HEAD')) return new Response(null, { status: 301, headers: { Location: `${path}${url.search}` } });
+    return site;
+  }
+  if (path === '/sitemap.xml') return file(sitemap(), 'application/xml; charset=utf-8');
+  if (path === '/robots.txt') return file(robots(), 'text/plain; charset=utf-8');
+  if (path === '/llms.txt') return file(llmsTxt(), 'text/plain; charset=utf-8');
+  if (path === '/og.png') return og();
   if (path === '/icon.svg') return icon('svg');
   if (path === '/icon.png') return icon('png');
   if (path === '/favicon.ico') return icon('ico');
@@ -64,7 +79,18 @@ export async function handle(request: Request, env: Env, QuickJS: QuickJSWASMMod
     if (kind === 'u') return request.method === 'POST' ? receiveUpload(request, env, token) : uploadPage();
     if (request.method === 'GET') return download(env, token, part);
   }
-  return new Response('Not found', { status: 404 });
+  return notFound();
+}
+
+/** The site's own pages, the ones in the sitemap. */
+function sitePage(path: string, origin: string): Response | null {
+  if (path === '/') return home(origin);
+  if (path === '/help') return help(origin);
+  if (path === '/privacy') return privacy();
+  if (path === '/terms') return terms();
+  if (path === '/guides') return guidesHub();
+  const guide = /^\/guides\/([a-z0-9-]+)$/.exec(path);
+  return guide ? guidePage(guide[1]!) : null;
 }
 
 const plain = (text: string) => new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

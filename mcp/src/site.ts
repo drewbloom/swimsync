@@ -1,15 +1,14 @@
 /**
- * swimsync.me's own pages: home, help, privacy and terms, and the frame every
- * page shares, including the download and upload pages in app.ts.
+ * swimsync.me's own pages: home, help, privacy, terms and not found, and the
+ * frame every page shares, including the guides (guides.ts) and the download
+ * and upload pages in app.ts.
  */
 import { HOURS } from './store.ts';
 import { ICON_ICO, ICON_PNG, ICON_SVG } from './icon.ts';
+import { GUIDES, OG_PNG } from './content.gen.ts';
+import { breadcrumbs, CLAUDE_LISTING, esc, faq, head, ld, longDate, organization, REGISTRY_NAME, REGISTRY_URL, softwareApplication, SOURCE, SUPPORT, UPDATED, website, type Faq, type Meta } from './seo.ts';
 
-export const SOURCE = 'https://github.com/drewbloom/swimsync';
-export const SUPPORT = 'support@swimsync.me';
-const UPDATED = 'December 5, 2026';
-
-export const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export { esc, SOURCE, SUPPORT };
 
 const STYLE = `
 :root{color-scheme:light dark;--bg:#fbfbf9;--surface:#f1f4f6;--ink:#14202b;--muted:#56626d;--line:#dde3e8;--line-strong:#c2ccd4;--accent:#0a5fb4;--tint:#e5effa;--ok:#1b7a4c;--warn:#a8520a;
@@ -70,35 +69,52 @@ td:first-child{font-family:var(--mono);font-weight:600;color:var(--accent);white
 .code pre{margin:0;border:0;border-radius:0;background:none;color:var(--code-ink);padding:1rem 1.25rem;font-size:.8rem;line-height:1.75}
 .code .k{color:var(--code-key)}.code .c{color:var(--code-muted)}
 ol.steps{padding-left:1.25rem}ol.steps li{margin:.4rem 0}
+.crumbs{margin:1rem 0 0;font:.8rem var(--mono);color:var(--muted)}.crumbs a{color:var(--muted)}
+.kv.faq div{grid-template-columns:1fr;gap:.25rem}.kv.faq dt{font:600 1rem var(--sans);color:var(--ink)}
+.links{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.links li{padding:.7rem 0;border-bottom:1px solid var(--line)}.links a{font-weight:600}.links span{display:block;color:var(--muted);font-size:.92rem}
+.find{margin-top:2.5rem;padding:1.25rem 1.5rem;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--surface)}
+.find h2{margin:0 0 .5rem}.find p:last-child{margin-bottom:0}
+.prose h2{margin-top:2.25rem}.prose li{margin:.3rem 0}.prose blockquote{margin:1rem 0;padding-left:1rem;border-left:3px solid var(--line-strong);color:var(--muted)}
 `;
 
 export interface PageOptions {
   status?: number;
-  /** Site pages are for anyone to find; download and upload pages aren't. */
-  index?: boolean;
+  /** Site pages are for anyone to find, with their own description and canonical address; download and upload pages aren't. */
+  meta?: Meta;
+  /** Structured data (JSON-LD) for the page. */
+  data?: object[];
   script?: string;
 }
 
 export function page(title: string, body: string, options: PageOptions = {}): Response {
-  const { status = 200, index = false, script } = options;
+  const { status = 200, meta, data = [], script } = options;
+  const top = meta
+    ? `${head(meta)}\n${data.map(ld).join('\n')}`
+    : '<meta name="description" content="SwimSync: have Claude or ChatGPT build the entries file you import into Hy-Tek Meet Manager. Free and open source."><meta name="robots" content="noindex">';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
-<meta name="description" content="SwimSync: have Claude or ChatGPT build the entries file you import into Hy-Tek Meet Manager. Free and open source.">
+${top}
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.png">
 <style>${STYLE}</style></head><body>
-<nav class="nav"><a class="brand" href="/">swim<span>sync</span></a><a href="/help">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="${SOURCE}">GitHub</a></nav>
+<nav class="nav"><a class="brand" href="/">swim<span>sync</span></a><a href="/guides">Guides</a><a href="/help">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="${SOURCE}">GitHub</a></nav>
 ${body}
-<footer class="foot">Free and open source (MIT) · <a href="${SOURCE}">Source</a> · <a href="mailto:${SUPPORT}">${SUPPORT}</a><br>SwimSync isn't made by or affiliated with Hy-Tek. Meet Manager and Team Manager are Hy-Tek's.</footer>
+<footer class="foot">Free and open source (MIT) · <a href="/guides">Guides</a> · <a href="${SOURCE}">Source</a> · <a href="/llms.txt">llms.txt</a> · <a href="mailto:${SUPPORT}">${SUPPORT}</a><br>SwimSync isn't made by or affiliated with Hy-Tek. Meet Manager and Team Manager are Hy-Tek's.</footer>
 ${script ? `<script>${script}</script>` : ''}</body></html>`;
   const headers: Record<string, string> = {
     'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': index ? 'public, max-age=300' : 'no-store',
+    'Cache-Control': meta ? 'public, max-age=300' : 'no-store',
     'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     'X-Content-Type-Options': 'nosniff',
+    'Strict-Transport-Security': 'max-age=31536000',
   };
-  if (!index) headers['X-Robots-Tag'] = 'noindex';
+  if (!meta) headers['X-Robots-Tag'] = 'noindex';
   return new Response(html, { status, headers });
 }
+
+/** A short list of guides, each with its one-line description. */
+export const guideLinks = (guides: typeof GUIDES) =>
+  `<ul class="links">${guides.map((g) => `<li><a href="/guides/${g.slug}">${esc(g.title)}</a><span>${esc(g.description)}</span></li>`).join('')}</ul>`;
 
 // The home page's chat plays itself line by line, then starts again. With reduced motion, it just shows.
 const PLAY = `(() => {
@@ -129,6 +145,16 @@ const PLAY = `(() => {
   })();
 })();`;
 
+
+const HOME_DESCRIPTION = 'Have Claude or ChatGPT build the entries file you import into Hy-Tek Meet Manager, from a lineup, a roster or a photo. Free, with no account.';
+
+const HOME_FAQ: Faq[] = [
+  { q: 'Does SwimSync cost anything?', a: "No. It's free and open source, with no account and no sign-in. You use it in the AI app you already have, like Claude or ChatGPT." },
+  { q: "What happens to my swimmers' names?", a: `SwimSync uses what your AI sends only to build your file. Files you build or upload are kept encrypted for ${HOURS} hours so you can download them, then deleted. No accounts, no logs, no tracking. See <a href="/privacy">Privacy</a>.` },
+  { q: 'Will the file work with my Meet Manager?', a: "The host imports it in Hy-Tek Meet Manager the way they'd import any team's entries. Event numbers have to match the host's meet, so give your AI the host's event list or a past file of the meet. SwimSync is new, so try a file on a copy of your meet first." },
+  { q: 'What if the AI makes a mistake?', a: "SwimSync checks the lineup before it builds anything, and stops when a swimmer is over the event limit, a name isn't on your roster, or a relay is short a swimmer. Every file comes with a readback, read from the zip itself, to check against your notes. If something's wrong, say the fix in one sentence and the AI builds a new file." },
+];
+
 export function home(origin: string): Response {
   const chat = `
 <span class="ln coach"><span class="who">Coach</span> <span class="say">Here's my lineup for Saturday's dual with Lincoln (photo). Use last week's meet for seed times.</span></span>
@@ -138,21 +164,34 @@ export function home(origin: string): Response {
 <span class="ln call">swimsync.build(lineup)</span>
 <span class="ln out ok">✓ Built "Meet Entries-Lincoln Dual-12Dec2026-001.zip" · 38 entries · 6 relays</span>
 <span class="ln ai"><span class="who">AI</span> Here's your file: swimsync.me/f/… Check the readback on that page against your notes, then import it.</span>`;
+  const questions = faq(HOME_FAQ);
+  const guides = GUIDES.slice(0, 5);
   return page(
-    'SwimSync: meet entries, built by your AI',
+    'SwimSync: Meet Manager entries built by Claude or ChatGPT',
     `<div class="sig"><span class="method">MCP</span><span class="path">${esc(origin)}/mcp</span></div>
 <h1>Meet entries, built by your AI.</h1>
 <p class="lede">Tell Claude or ChatGPT who swims what. SwimSync checks the lineup and builds the entries file you import into Hy-Tek Meet Manager. No retyping, no account, no cost.</p>
 <div class="term" aria-label="An example chat"><div class="term-bar"><span class="dots"><i></i><i></i><i></i></span>chat with your AI</div>
 <div class="term-body"><div class="ghost" aria-hidden="true">${chat}</div><div class="live">${chat}</div></div></div>
 
-<h2>Add it to your AI</h2>
+<div class="find">
+<h2>Find SwimSync in Claude's connector directory</h2>
+<p><a class="button" href="${CLAUDE_LISTING}">Add SwimSync to Claude</a></p>
+<p>Or add it as a custom connector: <code>${esc(origin)}/mcp</code></p>
+</div>
+
+<h2>Other ways to add it</h2>
 <dl class="kv">
-<div><dt>Claude</dt><dd>Settings → Connectors → Add custom connector. Paste <code>${esc(origin)}/mcp</code>.</dd></div>
-<div><dt>ChatGPT</dt><dd>Settings → Apps → add an app or connector by URL. Paste <code>${esc(origin)}/mcp</code>.</dd></div>
+<div><dt>ChatGPT</dt><dd>Add it yourself as a custom MCP server: Plugins → + → Add custom MCP server (on some accounts, Settings → Apps in developer mode). Paste <code>${esc(origin)}/mcp</code> and choose no authentication. Your plan has to allow custom servers.</dd></div>
+<div><dt>Other apps</dt><dd>Any app that connects to remote MCP servers can use <code>${esc(origin)}/mcp</code>. There's no sign-in.</dd></div>
+<div><dt>MCP Registry</dt><dd>Listed as <a href="${REGISTRY_URL}"><code>${REGISTRY_NAME}</code></a>.</dd></div>
 <div><dt>Then</dt><dd>Ask: “Use SwimSync to build my entries for Saturday's meet,” and share your lineup however you have it: typed, a spreadsheet, or a photo of your notes.</dd></div>
 </dl>
 <p class="small">More detail, other apps and example prompts: <a href="/help">Help</a>.</p>
+${guides.length ? `
+<h2>Guides for coaches</h2>
+${guideLinks(guides)}
+<p class="small"><a href="/guides">All guides</a></p>` : ''}
 
 <h2>What your AI can do with it</h2>
 <div class="scroll"><table><thead><tr><th>Function</th><th>What it does</th></tr></thead><tbody>
@@ -178,22 +217,37 @@ export function home(origin: string): Response {
 
 <div class="callout"><b>Your data</b><p>We don't want it, and we do nothing with it. No accounts, no logs, no tracking. Files you build or upload are kept encrypted for ${HOURS} hours so you can download them, then deleted. <a href="/privacy">Privacy</a></p></div>
 <div class="callout warn"><b>Check before you import</b><p>AI makes mistakes. Every file comes with a readback, read from the zip itself, so you can check each entry against your notes. Try a new file on a copy of your meet first.</p></div>
+
+${questions.html}
 <p class="small">Everything swimsync.me runs is open source: <a href="${SOURCE}">${SOURCE.replace('https://', '')}</a>.</p>`,
-    { index: true, script: PLAY },
+    {
+      meta: { title: 'SwimSync: Meet Manager entries built by Claude or ChatGPT', description: HOME_DESCRIPTION, path: '/' },
+      data: [softwareApplication(HOME_DESCRIPTION), organization(), website(), questions.data],
+      script: PLAY,
+    },
   );
 }
 
+const HELP_FAQ: Faq[] = [
+  { q: 'My link expired. What now?', a: `Download and upload links work for ${HOURS} hours. Ask the AI to build the file again, or for a new upload link.` },
+  { q: 'Why are the entries in the wrong events?', a: "The event numbers have to match the host's meet. Give the AI the host's event list or meet file and ask it to rebuild." },
+  { q: "What if the AI can't open my file?", a: 'Ask it for an upload link and upload the .zip or .hy3 there. SwimSync reads Meet Manager and Team Manager exports.' },
+  { q: 'Where can I get more help?', a: `Email <a href="mailto:${SUPPORT}">${SUPPORT}</a>, or open an issue on <a href="${SOURCE}/issues">GitHub</a>. Please don't send swimmers' names or files unless we ask.` },
+];
+
 export function help(origin: string): Response {
+  const trouble = faq(HELP_FAQ, 'If something goes wrong');
+  const guides = GUIDES.slice(0, 3);
   return page(
-    'SwimSync help',
+    'SwimSync help: add the connector and build entries',
     `<h1>Help</h1>
 <p class="lede">SwimSync works inside the AI app you already use. Add it once, then ask for your entries.</p>
 
 <h2>Add it</h2>
 <dl class="kv">
-<div><dt>Claude</dt><dd>On claude.ai or the Claude app: Settings → Connectors → Add custom connector. Name it SwimSync and paste <code>${esc(origin)}/mcp</code>. Your plan has to allow custom connectors.</dd></div>
-<div><dt>ChatGPT</dt><dd>Settings → Apps. Add an app or connector by URL (your plan may need developer mode turned on first) and paste <code>${esc(origin)}/mcp</code>.</dd></div>
-<div><dt>Other apps</dt><dd>Any app that connects to remote MCP servers can use <code>${esc(origin)}/mcp</code>. There's no sign-in.</dd></div>
+<div><dt>Claude</dt><dd>Find SwimSync in <a href="${CLAUDE_LISTING}">Claude's connector directory</a> and connect it. Or add it as a custom connector: on claude.ai or the Claude app, Customize (or Settings) → Connectors → Add custom connector. Name it SwimSync and paste <code>${esc(origin)}/mcp</code>. Your plan has to allow custom connectors.</dd></div>
+<div><dt>ChatGPT</dt><dd>Add it yourself as a custom MCP server: Plugins → + → Add custom MCP server (on some accounts, Settings → Apps with developer mode turned on). Name it SwimSync, paste <code>${esc(origin)}/mcp</code> and choose no authentication. Your plan or workspace has to allow custom servers; see <a href="https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt">OpenAI's guide</a>.</dd></div>
+<div><dt>Other apps</dt><dd>Any app that connects to remote MCP servers can use <code>${esc(origin)}/mcp</code>. There's no sign-in. It's listed in the <a href="${REGISTRY_URL}">MCP Registry</a> as <code>${REGISTRY_NAME}</code>.</dd></div>
 </dl>
 
 <h2>Ask for what you need</h2>
@@ -211,27 +265,28 @@ export function help(origin: string): Response {
 <li>Import the zip in Meet Manager as you would any team's entries, or send it to the meet's host. The first time, try it on a copy of your meet.</li>
 </ol>
 
-<h2>If something goes wrong</h2>
-<dl class="kv">
-<div><dt>Link expired</dt><dd>Download and upload links work for ${HOURS} hours. Ask the AI to build the file again, or for a new upload link.</dd></div>
-<div><dt>Entries in the wrong events</dt><dd>The event numbers have to match the host's meet. Give the AI the host's event list or meet file and ask it to rebuild.</dd></div>
-<div><dt>The AI can't open your file</dt><dd>Ask it for an upload link and upload the .zip or .hy3 there. SwimSync reads Meet Manager and Team Manager exports.</dd></div>
-<div><dt>Anything else</dt><dd>Email <a href="mailto:${SUPPORT}">${SUPPORT}</a>, or open an issue on <a href="${SOURCE}/issues">GitHub</a>. Please don't send swimmers' names or files unless we ask.</dd></div>
-</dl>
+${trouble.html}
+${guides.length ? `
+<h2>Guides</h2>
+${guideLinks(guides)}
+<p class="small"><a href="/guides">All guides</a></p>` : ''}
 
 <h2>For developers</h2>
 <dl class="kv">
-<div><dt>${esc(origin)}/mcp</dt><dd>One tool, <code>swimsync</code>, that runs JavaScript in a sandbox. The code can call only the six functions above. Fewer round trips for the AI.</dd></div>
-<div><dt>${esc(origin)}/chatgpt</dt><dd>The same six functions as six separate tools, for apps that want one tool per operation.</dd></div>
+<div><dt>${esc(origin)}/mcp</dt><dd>One tool, <code>swimsync</code>, that runs JavaScript in a sandbox. The code can call only the six functions above. Fewer round trips for the AI. Use this one.</dd></div>
+<div><dt>${esc(origin)}/chatgpt</dt><dd>The same six functions as six separate tools, one per operation. It's the version made for ChatGPT's app directory, where we plan to list SwimSync. Most people should use <code>/mcp</code>.</dd></div>
 <div><dt>Offline</dt><dd>The same tool runs as a command in an AI's own sandbox, with nothing sent anywhere. See the <a href="${SOURCE}">README</a>.</dd></div>
 </dl>`,
-    { index: true },
+    {
+      meta: { title: 'SwimSync help: add the connector and build entries', description: 'How to add SwimSync to Claude or ChatGPT, what to ask for, how to check the readback and import the file, and what to do when something goes wrong.', path: '/help' },
+      data: [trouble.data, breadcrumbs([['Home', '/'], ['Help', '/help']])],
+    },
   );
 }
 
 export function privacy(): Response {
   return page(
-    'SwimSync privacy',
+    'SwimSync privacy: no logs, files deleted in 24 hours',
     `<h1>Privacy</h1>
 <div class="callout"><b>The short version</b><p>We don't want your data, and we do nothing with it. SwimSync builds the file you asked for, keeps it ${HOURS} hours so you can download it, then deletes it.</p></div>
 <dl class="kv">
@@ -246,14 +301,17 @@ export function privacy(): Response {
 <div><dt>Check it yourself</dt><dd>Everything swimsync.me runs is open source: <a href="${SOURCE}">${SOURCE.replace('https://', '')}</a>.</dd></div>
 <div><dt>Questions</dt><dd><a href="mailto:${SUPPORT}">${SUPPORT}</a></dd></div>
 </dl>
-<p class="small">Updated ${UPDATED}. If this changes, we'll update this page and its date.</p>`,
-    { index: true },
+<p class="small">Updated ${longDate(UPDATED['/privacy']!)}. If this changes, we'll update this page and its date.</p>`,
+    {
+      meta: { title: 'SwimSync privacy: no logs, files deleted in 24 hours', description: `SwimSync keeps the files you build or upload encrypted for ${HOURS} hours, then deletes them. No accounts, no logs, no tracking, and nothing is shared.`, path: '/privacy' },
+      data: [breadcrumbs([['Home', '/'], ['Privacy', '/privacy']])],
+    },
   );
 }
 
 export function terms(): Response {
   return page(
-    'SwimSync terms',
+    'SwimSync terms of use',
     `<h1>Terms</h1>
 <dl class="kv">
 <div><dt>Free</dt><dd>SwimSync is free to use, and its code is open source under the MIT license.</dd></div>
@@ -265,9 +323,38 @@ export function terms(): Response {
 <div><dt>Privacy</dt><dd>See <a href="/privacy">Privacy</a>.</dd></div>
 <div><dt>Questions</dt><dd><a href="mailto:${SUPPORT}">${SUPPORT}</a></dd></div>
 </dl>
-<p class="small">Updated ${UPDATED}.</p>`,
-    { index: true },
+<p class="small">Updated ${longDate(UPDATED['/terms']!)}.</p>`,
+    {
+      meta: { title: 'SwimSync terms of use', description: "SwimSync's terms: free and open source, provided as is. Check every file's readback against your notes before you import it or send it to a host.", path: '/terms' },
+      data: [breadcrumbs([['Home', '/'], ['Terms', '/terms']])],
+    },
   );
+}
+
+/** Any address that isn't a page. */
+export function notFound(): Response {
+  return page(
+    'Page not found | SwimSync',
+    `<h1>There's no page here</h1>
+<p>The address may be mistyped, or the page may have moved.</p>
+<ul class="links"><li><a href="/">Home</a><span>What SwimSync does and how to add it to your AI.</span></li><li><a href="/guides">Guides</a><span>Meet setup guides for coaches and meet hosts.</span></li><li><a href="/help">Help</a><span>Adding SwimSync, example prompts and troubleshooting.</span></li></ul>`,
+    { status: 404 },
+  );
+}
+
+/** What a browser sees at the connector's address: it's for pasting into an AI app, not for opening. */
+export function connectorPage(path: string): Response {
+  return page(
+    'SwimSync connector address',
+    `<h1>This is SwimSync's connector address</h1>
+<p>Paste <code>https://swimsync.me${esc(path)}</code> into Claude or ChatGPT as a connector. It doesn't open as a web page.</p>
+<p><a class="button" href="/help">How to add it</a></p>`,
+    { status: 405 },
+  );
+}
+
+export function og(): Response {
+  return new Response(Uint8Array.from(atob(OG_PNG), (c) => c.charCodeAt(0)), { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' } });
 }
 
 export function icon(kind: 'svg' | 'png' | 'ico'): Response {
