@@ -20,6 +20,7 @@ const OG_IMAGE = `${SITE}/og.png`;
 export const UPDATED: Record<string, string> = {
   '/': '2026-12-08',
   '/help': '2026-12-08',
+  '/docs': '2026-12-08',
   '/privacy': '2026-12-08',
   '/terms': '2026-12-05',
   '/guides': '2026-12-08',
@@ -39,7 +40,7 @@ export interface Route {
 
 /** Every page that's meant to be found. The sitemap lists exactly these. */
 export const ROUTES: Route[] = [
-  ...['/', '/help', '/privacy', '/terms'].map((path) => ({ path, lastmod: UPDATED[path]! })),
+  ...['/', '/help', '/docs', '/privacy', '/terms'].map((path) => ({ path, lastmod: UPDATED[path]! })),
   { path: '/guides', lastmod: latest([UPDATED['/guides']!, ...GUIDES.map((g) => g.updated)]) },
   ...GUIDES.map((g) => ({ path: `/guides/${g.slug}`, lastmod: g.updated })),
 ];
@@ -107,6 +108,19 @@ export const article = (g: Guide) => ({
   mainEntityOfPage: { '@type': 'WebPage', '@id': canonical(`/guides/${g.slug}`) },
   url: canonical(`/guides/${g.slug}`),
   articleSection: SECTIONS[g.section],
+});
+
+/** The docs page, as a technical article. */
+export const techArticle = (headline: string, description: string, path: string) => ({
+  '@type': 'TechArticle',
+  headline,
+  description,
+  image: OG_IMAGE,
+  dateModified: UPDATED[path],
+  author: { '@type': 'Organization', name: 'SwimSync', url: `${SITE}/` },
+  publisher: PUBLISHER,
+  mainEntityOfPage: { '@type': 'WebPage', '@id': canonical(path) },
+  url: canonical(path),
 });
 
 export const itemList = (guides: Guide[]) => ({
@@ -185,6 +199,8 @@ The AI writes a plain lineup, one line per swimmer, entry and relay. SwimSync ch
 - build: checks the lineup and, if it passes, makes the entries zip with a readback
 - upload: gives the coach a link to upload a meet file from a phone or computer
 
+At ${CONNECTOR} these are one tool, swimsync, that runs a short JavaScript program in a sandbox with no network: the AI's code calls swimsync.build(lineup) and the rest. Full reference: ${SITE}/docs
+
 ## Which meets it covers
 
 Event numbers should match the host's meet, so anything from the host comes first: a past file of the meet, or the host's event list. For a high school dual or invitational with nothing from the host yet, the standard high school order of events is built in, for girls, boys or both, with or without diving, and with JV first, varsity first or varsity only. College, club, Masters and summer league meets set their own events, so the coach gives the AI the host's event list. High school entry limits (4 events, 2 individual, counting diving) are checked by default, and the coach can approve going over.
@@ -202,6 +218,7 @@ ${bySection.join('\n')}
 
 - [Home](${SITE}/): what SwimSync does and how to add it
 - [Help](${SITE}/help): adding it to each app, example prompts, using the file, troubleshooting
+- [Docs](${SITE}/docs): how the MCP server works, its sandbox limits and every function
 - [Source code](${SOURCE}): everything swimsync.me runs
 - Support: ${SUPPORT}
 

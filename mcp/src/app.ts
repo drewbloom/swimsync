@@ -7,6 +7,7 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { runCode } from './sandbox.ts';
 import { get, HOURS, put, TOKEN, type Kind, type Kv, type Stored } from './store.ts';
+import { docs } from './docs.ts';
 import { connectorPage, esc, help, home, icon, notFound, og, page, privacy, SOURCE, terms } from './site.ts';
 import { guidePage, guidesHub } from './guides.ts';
 import { file, llmsTxt, robots, sitemap } from './seo.ts';
@@ -86,6 +87,7 @@ export async function handle(request: Request, env: Env, QuickJS: QuickJSWASMMod
 function sitePage(path: string, origin: string): Response | null {
   if (path === '/') return home(origin);
   if (path === '/help') return help(origin);
+  if (path === '/docs') return docs(origin, VERSION);
   if (path === '/privacy') return privacy();
   if (path === '/terms') return terms();
   if (path === '/guides') return guidesHub();

@@ -96,9 +96,9 @@ export function page(title: string, body: string, options: PageOptions = {}): Re
 ${top}
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.png">
 <style>${STYLE}</style></head><body>
-<nav class="nav"><a class="brand" href="/">swim<span>sync</span></a><a href="/guides">Guides</a><a href="/help">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="${SOURCE}">GitHub</a></nav>
+<nav class="nav"><a class="brand" href="/">swim<span>sync</span></a><a href="/guides">Guides</a><a href="/help">Help</a><a href="/docs">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="${SOURCE}">GitHub</a></nav>
 ${body}
-<footer class="foot">Free and open source (MIT) · <a href="/guides">Guides</a> · <a href="${SOURCE}">Source</a> · <a href="/llms.txt">llms.txt</a> · <a href="mailto:${SUPPORT}">${SUPPORT}</a><br>SwimSync isn't made by or affiliated with Hy-Tek. Meet Manager and Team Manager are Hy-Tek's.</footer>
+<footer class="foot">Free and open source (MIT) · <a href="/guides">Guides</a> · <a href="/docs">Docs</a> · <a href="${SOURCE}">Source</a> · <a href="/llms.txt">llms.txt</a> · <a href="mailto:${SUPPORT}">${SUPPORT}</a><br>SwimSync isn't made by or affiliated with Hy-Tek. Meet Manager and Team Manager are Hy-Tek's.</footer>
 ${script ? `<script>${script}</script>` : ''}</body></html>`;
   const headers: Record<string, string> = {
     'Content-Type': 'text/html; charset=utf-8',
@@ -177,6 +177,7 @@ export function home(origin: string): Response {
 <div class="find">
 <h2>Find SwimSync in Claude's connector directory</h2>
 <p><a class="button" href="${CLAUDE_LISTING}">Add SwimSync to Claude</a></p>
+<p class="small">Sign in to Claude first; the directory opens only for signed-in users.</p>
 <p>Or add it as a custom connector: <code>${esc(origin)}/mcp</code></p>
 </div>
 
@@ -272,6 +273,7 @@ ${guideLinks(guides)}
 <p class="small"><a href="/guides">All guides</a></p>` : ''}
 
 <h2>For developers</h2>
+<p>How the server works, its limits and every function: <a href="/docs">Docs</a>.</p>
 <dl class="kv">
 <div><dt>${esc(origin)}/mcp</dt><dd>One tool, <code>swimsync</code>, that runs JavaScript in a sandbox. The code can call only the six functions above. Fewer round trips for the AI. Use this one.</dd></div>
 <div><dt>${esc(origin)}/chatgpt</dt><dd>The same six functions as six separate tools, one per operation. It's the version made for ChatGPT's app directory, where we plan to list SwimSync. Most people should use <code>/mcp</code>.</dd></div>

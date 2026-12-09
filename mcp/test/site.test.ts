@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { events } from '../../src/api.ts';
 import { handle, type Env } from '../src/app.ts';
 import { GUIDES, type Guide } from '../src/content.gen.ts';
-import { loadEngine } from '../src/sandbox.ts';
+import { LIMITS, loadEngine } from '../src/sandbox.ts';
+import { SEPARATE_TOOLS } from '../src/tool.ts';
 import { CLAUDE_LISTING, ROUTES, SITE } from '../src/seo.ts';
 import type { Kv } from '../src/store.ts';
 
@@ -79,8 +80,8 @@ describe('every page meant to be found', () => {
 
   it('includes the hub and every guide', () => {
     const paths = ROUTES.map((r) => r.path);
-    expect(paths).toEqual(expect.arrayContaining(['/', '/help', '/privacy', '/terms', '/guides', '/guides/example-order', '/guides/example-setup']));
-    expect(paths.length).toBe(5 + GUIDES.length);
+    expect(paths).toEqual(expect.arrayContaining(['/', '/help', '/docs', '/privacy', '/terms', '/guides', '/guides/example-order', '/guides/example-setup']));
+    expect(paths.length).toBe(6 + GUIDES.length);
   });
 
   it('links only to pages that exist', async () => {
@@ -236,6 +237,30 @@ describe('the home page and help', () => {
       const text = unescape(await (await request(path)).text());
       expect(content.lint(text).filter((p) => /ChatGPT/i.test(p)), path).toEqual([]);
     }
+  });
+});
+
+describe('the docs page', () => {
+  it('explains the one tool and lists every function, with the limits the code enforces', async () => {
+    const { res, html } = await fetchPage('/docs');
+    expect(res.status).toBe(200);
+    expect(html).toContain('<h1>');
+    expect(titleOf(html)!.length).toBeLessThanOrEqual(60);
+    expect(html).toContain(`<code>${ORIGIN}/mcp</code>`);
+    expect(html).toContain(`<code>${ORIGIN}/chatgpt</code>`);
+    for (const tool of SEPARATE_TOOLS) expect(html, tool.name).toContain(`id="${tool.name}"`);
+    const text = unescape(html);
+    expect(text).toContain(`${LIMITS.ms / 1000} seconds`);
+    expect(text).toContain(`${LIMITS.calls} `);
+    expect(text).toContain(LIMITS.resultChars.toLocaleString('en-US'));
+    expect(jsonLd(html).map((b) => b['@type'])).toContain('TechArticle');
+    expect(content.lint(text).filter((p) => /ChatGPT/i.test(p))).toEqual([]);
+  });
+
+  it('is linked from every page, the help page and llms.txt', async () => {
+    expect((await fetchPage('/guides')).html).toContain('<a href="/docs">Docs</a>');
+    expect((await fetchPage('/help')).html).toContain('href="/docs"');
+    expect(await (await request('/llms.txt')).text()).toContain(`${SITE}/docs`);
   });
 });
 
