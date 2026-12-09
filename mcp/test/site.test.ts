@@ -257,6 +257,21 @@ describe('the docs page', () => {
     expect(content.lint(text).filter((p) => /ChatGPT/i.test(p))).toEqual([]);
   });
 
+  it('has a sidebar of its sections, and shows each function and tool collapsed until opened', async () => {
+    const { html } = await fetchPage('/docs');
+    const toc = /<nav class="toc"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
+    const targets = [...toc.matchAll(/href="#([a-z0-9-]+)"/g)].map((m) => m[1]!);
+    expect(targets.length).toBeGreaterThan(8);
+    for (const id of targets) expect(html, id).toContain(`id="${id}"`);
+    for (const tool of SEPARATE_TOOLS) {
+      expect(targets, tool.name).toContain(tool.name);
+      expect(html).toMatch(new RegExp(`<details id="${tool.name}">`));
+      expect(html).toMatch(new RegExp(`<details id="tool-${tool.name}">`));
+      for (const arg of Object.keys(tool.inputSchema.properties)) expect(html, `${tool.name} ${arg}`).toContain(`<code>${arg}</code>`);
+    }
+    expect(html).not.toMatch(/<details[^>]* open/);
+  });
+
   it('is linked from every page, the help page and llms.txt', async () => {
     expect((await fetchPage('/guides')).html).toContain('<a href="/docs">Docs</a>');
     expect((await fetchPage('/help')).html).toContain('href="/docs"');

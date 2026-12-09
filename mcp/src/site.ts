@@ -85,17 +85,19 @@ export interface PageOptions {
   /** Structured data (JSON-LD) for the page. */
   data?: object[];
   script?: string;
+  /** A wider page with room for a sidebar (the docs). */
+  wide?: boolean;
 }
 
 export function page(title: string, body: string, options: PageOptions = {}): Response {
-  const { status = 200, meta, data = [], script } = options;
+  const { status = 200, meta, data = [], script, wide = false } = options;
   const top = meta
     ? `${head(meta)}\n${data.map(ld).join('\n')}`
     : '<meta name="description" content="SwimSync: have Claude or ChatGPT build the entries file you import into Hy-Tek Meet Manager. Free and open source."><meta name="robots" content="noindex">';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
 ${top}
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.png">
-<style>${STYLE}</style></head><body>
+<style>${STYLE}</style></head><body${wide ? ' class="wide"' : ''}>
 <nav class="nav"><a class="brand" href="/">swim<span>sync</span></a><a href="/guides">Guides</a><a href="/help">Help</a><a href="/docs">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="${SOURCE}">GitHub</a></nav>
 ${body}
 <footer class="foot">Free and open source (MIT) · <a href="/guides">Guides</a> · <a href="/docs">Docs</a> · <a href="${SOURCE}">Source</a> · <a href="/llms.txt">llms.txt</a> · <a href="mailto:${SUPPORT}">${SUPPORT}</a><br>SwimSync isn't made by or affiliated with Hy-Tek. Meet Manager and Team Manager are Hy-Tek's.</footer>
